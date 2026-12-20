@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Amostras TeleECG (passar sozinho)
 // @namespace    teleecg-amostras
-// @version      1.31.0
+// @version      1.32.0
 // @updateURL    https://raw.githubusercontent.com/rhannieltheodorus-eng/scripts-plantao/main/amostras-teleecg.user.js
 // @downloadURL  https://raw.githubusercontent.com/rhannieltheodorus-eng/scripts-plantao/main/amostras-teleecg.user.js
 // @description  Na página de laudo, mostra cada amostra (1, 2, 3, X...) por alguns segundos, uma após a outra, para você olhar todas sem clicar. Setas ← → (ou [ ]) trocam na hora. Não mexe no laudo.
@@ -356,6 +356,22 @@
       await finalizarESalvar('Normal');
     } catch (e) { cascata = null; painel(); faixa('N parou: ' + e.message, '#a33'); if (/normal não entrou/.test(e.message) && Date.now() - ultimaAtividade < 180000) sairEEntrar('NORMAL não respondeu'); }
   }
+  // clique SEU (mouse) no botão NORMAL: depois que o diagnóstico entra, segue sozinho Finalizar → Salvar / Próximo
+  document.addEventListener('click', ev => {
+    if (!ev.isTrusted || cascata || localStorage.getItem('teleecgAmostras.normalMouse') === '0') return;
+    const el = ev.target.closest && ev.target.closest('button,a,input,[onclick],.btn,[role=button]');
+    if (!el || el.closest('#tm-amostras') || !/^NORMAL$/i.test(rotulo(el))) return;
+    if (!semDiag()) return;                       // já havia outro diagnóstico: você finaliza (F)
+    cascata = {};
+    (async () => {
+      try {
+        painel(); faixa('NORMAL (mouse): esperando entrar…', '#1f7a3f');
+        if (!(await esperar(() => temNormal() && !semDiag(), 10000))) throw new Error('o diagnóstico normal não entrou');
+        await amostrasVistas(); if (!cascata) return;
+        await finalizarESalvar('Normal');
+      } catch (e) { cascata = null; painel(); faixa('NORMAL parou: ' + e.message, '#a33'); }
+    })();
+  }, true);
   async function finalizarAtalho() {
     if (cascata) return;
     cascata = {};
