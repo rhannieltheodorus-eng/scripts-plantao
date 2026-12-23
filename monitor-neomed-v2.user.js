@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Monitor Neomed
 // @namespace    neomed-monitor
-// @version      2.28.0
+// @version      2.28.1
 // @updateURL    https://raw.githubusercontent.com/rhannieltheodorus-eng/scripts-plantao/main/monitor-neomed-v2.user.js
 // @downloadURL  https://raw.githubusercontent.com/rhannieltheodorus-eng/scripts-plantao/main/monitor-neomed-v2.user.js
 // @description  Avisa cada ECG novo na Neomed (inclusive no celular), reserva com um toque ou sozinho no modo Disponível, acompanha suas reservas e os laudados do dia.
@@ -3517,7 +3517,7 @@ button.disp-on{background:#6a1b9a!important;color:#fff!important;border-color:#6
 </style>
 <div class="box">
   <div class="mini" data-v="mini" data-a="expandir"></div>
-  <div class="topo"><b>Monitor Neomed 2.22</b><span><button data-a="tema" title="Modo noturno">🌙</button><button data-a="pip" title="Janela flutuante">⧉</button><button data-a="min" title="Recolher">▾</button></span></div>
+  <div class="topo"><b>Monitor Neomed ${(typeof GM_info !== "undefined" && GM_info.script && GM_info.script.version) || "2.28.1"}</b><span><button data-a="tema" title="Modo noturno">🌙</button><button data-a="pip" title="Janela flutuante">⧉</button><button data-a="min" title="Recolher">▾</button></span></div>
   <div class="corpo">
     <div class="alerta" hidden></div>
     <div class="num"><span>Exames aguardando laudo</span><b data-v="n">–</b></div>
