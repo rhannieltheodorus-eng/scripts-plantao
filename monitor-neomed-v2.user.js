@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Monitor Neomed
 // @namespace    neomed-monitor
-// @version      2.26.0
+// @version      2.27.0
 // @updateURL    https://raw.githubusercontent.com/rhannieltheodorus-eng/scripts-plantao/main/monitor-neomed-v2.user.js
 // @downloadURL  https://raw.githubusercontent.com/rhannieltheodorus-eng/scripts-plantao/main/monitor-neomed-v2.user.js
 // @description  Avisa cada ECG novo na Neomed (inclusive no celular), reserva com um toque ou sozinho no modo Disponível, acompanha suas reservas e os laudados do dia.
@@ -3409,6 +3409,7 @@ var qrcode = function() {
 :host([data-pip]){position:static;display:block}
 :host([modo=monitor]) .badge, :host([modo=outra]) .box{display:none}
 .box{width:230px;zoom:.88;background:#fff;border:1px solid #bbb;border-radius:10px;box-shadow:0 4px 18px rgba(0,0,0,.25);overflow:hidden}
+:host(:not([data-pip])) .box{max-height:calc(100vh - 110px);max-height:calc(100dvh - 110px);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
 :host([data-pip]) .box{width:auto;zoom:1;border:0;border-radius:0;box-shadow:none}
 .topo{display:flex;align-items:center;justify-content:space-between;padding:6px 10px;background:#fdeef1;border-bottom:1px solid #f2c4cf}
 .topo b{font-size:13px;color:#c2185b}.topo button{border:0;background:none;font-size:15px;cursor:pointer;padding:0 4px}
