@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Monitor Fila TeleECG 3.0
 // @namespace    teleecg-monitor
-// @version      3.9.6
+// @version      3.9.7
 // @updateURL    https://raw.githubusercontent.com/rhannieltheodorus-eng/scripts-plantao/main/monitor-teleecg-v3.user.js
 // @downloadURL  https://raw.githubusercontent.com/rhannieltheodorus-eng/scripts-plantao/main/monitor-teleecg-v3.user.js
 // @description  Monitora a "Fila de exames" (U/P/E) da Gestão Especialista, com alarme, notificações e janela flutuante permanente.
@@ -166,7 +166,10 @@
     // página do Monitor expirou ou caiu no login: recarrega sozinha (o Amostras TeleECG entra de novo e fecha a "Carregar chave")
     if (!souMonitor || window.__tmRecarregando) return;
     const K_H = 'teleecgMon.recargaHist', hist = JSON.parse(localStorage.getItem(K_H) || '[]').filter(t => Date.now() - t < 1800000);
-    if (hist.length >= 3) return;                     // 3 vezes em 30 min: fica no alarme para você conferir
+    if (hist.length >= 3) {                           // 3 vezes em 30 min: fica no alarme para você conferir
+      if (!window.__tmAvisouCel) { window.__tmAvisouCel = 1; window.postMessage({ __plantao: 'push', site: 'teleecg', titulo: '⚠️ Monitor TeleECG parado', texto: msg + ' (recarreguei 3x em 30 min). Entre de novo no Mac ou use o celular.', prioridade: 5, tags: ['rotating_light'] }, location.origin); }
+      return;
+    }
     window.__tmRecarregando = 1; hist.push(Date.now()); localStorage.setItem(K_H, JSON.stringify(hist));
     localStorage.setItem('teleecgAmostras.relogin', String(Date.now()));
     setTimeout(() => { window.name = NOME_ABA; location.href = location.origin + '/teleecg/teleDiagnostico/GestaoEspecialista.xhtml'; }, 4000);

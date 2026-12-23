@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Amostras TeleECG (passar sozinho)
 // @namespace    teleecg-amostras
-// @version      1.32.0
+// @version      1.33.0
 // @updateURL    https://raw.githubusercontent.com/rhannieltheodorus-eng/scripts-plantao/main/amostras-teleecg.user.js
 // @downloadURL  https://raw.githubusercontent.com/rhannieltheodorus-eng/scripts-plantao/main/amostras-teleecg.user.js
 // @description  Na página de laudo, mostra cada amostra (1, 2, 3, X...) por alguns segundos, uma após a outra, para você olhar todas sem clicar. Setas ← → (ou [ ]) trocam na hora. Não mexe no laudo.
@@ -18,7 +18,12 @@
   const K_RELOGIN = 'teleecgAmostras.relogin';           // hora em que o script pediu "Sair → entrar de novo"
   const reloginRecente = () => Date.now() - (+localStorage.getItem(K_RELOGIN) || 0) < 180000;
   // avisa o Monitor TeleECG (outra aba), que toca o alarme e mostra a notificação
-  const alarme = msg => localStorage.setItem('teleecgAmostras.alarme', JSON.stringify({ t: Date.now(), msg }));
+  // e manda push para o celular pela Ponte (ntfy): falha = prioridade alta; aviso de "saindo e entrando" = normal
+  const alarme = msg => {
+    localStorage.setItem('teleecgAmostras.alarme', JSON.stringify({ t: Date.now(), msg }));
+    const falha = /confira|entre de novo|n[aã]o achei|3x/i.test(msg);
+    try { window.postMessage({ __plantao: 'push', site: 'teleecg', titulo: falha ? '⚠️ TeleECG precisa de você' : 'TeleECG: recuperando sozinho', texto: msg, prioridade: falha ? 5 : 3, tags: [falha ? 'rotating_light' : 'arrows_counterclockwise'] }, location.origin); } catch { }
+  };
   const clicarEl = el => { const bt = el.closest('a,button,input,[onclick],.btn,[role=button]') || el; const r = bt.getBoundingClientRect(), o = { bubbles: true, cancelable: true, view: window, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2, button: 0 }; const alvo = document.elementFromPoint(o.clientX, o.clientY) || bt; for (const t of ['mouseover', 'mousedown', 'mouseup', 'click']) alvo.dispatchEvent(new MouseEvent(t, o)); if (alvo !== bt && !bt.contains(alvo)) bt.click(); };
   const acharTexto = re => [...document.querySelectorAll('a,button,input,div,span,label,p')].find(x => re.test(String(x.value || x.textContent || '').trim()) && x.getClientRects().length && !x.closest('#tm-amostras'));
   // Página de erro "ViewExpiredException" (XML cru, sessão da tela expirou): volta para a Gestão, que abre de novo
@@ -360,7 +365,7 @@
   document.addEventListener('click', ev => {
     if (!ev.isTrusted || cascata || localStorage.getItem('teleecgAmostras.normalMouse') === '0') return;
     const el = ev.target.closest && ev.target.closest('button,a,input,[onclick],.btn,[role=button]');
-    if (!el || el.closest('#tm-amostras') || !/^NORMAL$/i.test(rotulo(el))) return;
+    if (!el || el.closest('#tm-amostras, #tm-botoes-grandes') || !/^NORMAL$/i.test(rotulo(el))) return;
     if (!semDiag()) return;                       // já havia outro diagnóstico: você finaliza (F)
     cascata = {};
     (async () => {
@@ -469,5 +474,20 @@
     return origAlert.apply(this, arguments);
   };
   painel();
+  // ---------- Botões grandes para o dedo (celular/tablet): NORMAL e FINALIZAR, a mesma cascata das teclas ----------
+  (() => {
+    const pref = localStorage.getItem('teleecgAmostras.botoesGrandes');   // '1' sempre · '0' nunca · vazio = só em tela de toque
+    if (pref === '0' || (pref !== '1' && !matchMedia('(pointer: coarse)').matches)) return;
+    const bar = document.createElement('div');
+    bar.id = 'tm-botoes-grandes';
+    bar.style.cssText = 'position:fixed;left:0;right:0;bottom:0;z-index:2147483646;display:flex;gap:10px;padding:10px;padding-bottom:max(10px,env(safe-area-inset-bottom));background:rgba(20,20,20,.85)';
+    const mk = (txt, cor, fn) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = txt; b.style.cssText = 'flex:1;min-height:64px;font:700 22px system-ui;color:#fff !important;background:' + cor + ' !important;border:0;border-radius:12px;touch-action:manipulation'; b.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); fn(); }); bar.append(b); };
+    mk('NORMAL', '#1f7a3f', () => { if (semExameVisivel()) return faixa('sem exame aberto', '#555'); laudoNormal(); });
+    mk('FINALIZAR', '#1565c0', () => { if (semExameVisivel()) return faixa('sem exame aberto', '#555'); const sp = acharBotao(/^Salvar\s*\/\s*Pr[oó]ximo$/i); if (sp && !cascata) { clicarComoMouse(sp); return; } finalizarAtalho(); });
+    mk('✕', '#555', () => { if (cascata) { cascata = null; faixa('cancelado', '#555'); } });
+    bar.lastChild.style.flex = '0 0 64px';
+    document.body.append(bar);
+    document.body.style.paddingBottom = '96px';
+  })();
   console.log('[Amostras TeleECG] ativo; amostras achadas:', acharAmostras().length);
 })();

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Monitor Neomed
 // @namespace    neomed-monitor
-// @version      2.24.0
+// @version      2.25.0
 // @updateURL    https://raw.githubusercontent.com/rhannieltheodorus-eng/scripts-plantao/main/monitor-neomed-v2.user.js
 // @downloadURL  https://raw.githubusercontent.com/rhannieltheodorus-eng/scripts-plantao/main/monitor-neomed-v2.user.js
 // @description  Avisa cada ECG novo na Neomed (inclusive no celular), reserva com um toque ou sozinho no modo Disponível, acompanha suas reservas e os laudados do dia.
@@ -364,6 +364,26 @@
       };
       setInterval(tentar, 2000);
     });
+  })();
+  // ---------- Botões grandes para o dedo (celular/tablet): NORMAL e ENVIAR, os mesmos atalhos N e ⌘+Enter ----------
+  (() => {
+    if (window.__tmBotoesNeo) return; window.__tmBotoesNeo = 1;
+    const pref = localStorage.getItem('neomedMon2.botoesGrandes');   // '1' sempre · '0' nunca · vazio = só em tela de toque
+    if (pref === '0' || (pref !== '1' && !matchMedia('(pointer: coarse)').matches)) return;
+    const tecla = o => { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); document.dispatchEvent(new KeyboardEvent('keydown', Object.assign({ bubbles: true, cancelable: true }, o))); };
+    const montar = () => {
+      if (!document.body) return setTimeout(montar, 300);
+      const bar = document.createElement('div');
+      bar.id = 'tm-botoes-grandes-neo';
+      bar.style.cssText = 'position:fixed;left:0;right:0;bottom:0;z-index:2147483646;display:none;gap:10px;padding:10px;padding-bottom:max(10px,env(safe-area-inset-bottom));background:rgba(20,20,20,.85)';
+      const mk = (txt, cor, fn, fixo) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = txt; b.style.cssText = 'flex:' + (fixo ? '0 0 64px' : '1') + ';min-height:64px;font:700 22px system-ui;color:#fff;background:' + cor + ';border:0;border-radius:12px;touch-action:manipulation'; b.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); fn(); }); bar.append(b); };
+      mk('NORMAL', '#1f7a3f', () => tecla({ key: 'n', code: 'KeyN' }));
+      mk('ENVIAR', '#1565c0', () => tecla({ key: 'Enter', code: 'Enter', metaKey: true }));
+      mk('✕', '#555', () => tecla({ key: 'Escape', code: 'Escape' }), true);
+      document.body.append(bar);
+      setInterval(() => { const on = /\/physician\/exams\/(?!panel)/.test(location.pathname); bar.style.display = on ? 'flex' : 'none'; document.body.style.paddingBottom = on ? '96px' : ''; }, 500);
+    };
+    montar();
   })();
   if (window.__neomedMonitor1) return;
   window.__neomedMonitor1 = true;
