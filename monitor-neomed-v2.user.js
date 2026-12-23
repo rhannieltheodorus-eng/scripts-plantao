@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Monitor Neomed
 // @namespace    neomed-monitor
-// @version      2.27.0
+// @version      2.28.0
 // @updateURL    https://raw.githubusercontent.com/rhannieltheodorus-eng/scripts-plantao/main/monitor-neomed-v2.user.js
 // @downloadURL  https://raw.githubusercontent.com/rhannieltheodorus-eng/scripts-plantao/main/monitor-neomed-v2.user.js
 // @description  Avisa cada ECG novo na Neomed (inclusive no celular), reserva com um toque ou sozinho no modo Disponível, acompanha suas reservas e os laudados do dia.
@@ -324,6 +324,44 @@
       if (alvo === env) env._viaAtalho = true;
       alvo.click();
     }, true);
+  })();
+  // ---------- Próximo exame escolhido por aparelho ----------
+  // Depois de "Confirmar envio" o Neomed abre sozinho o 1º da "Sua lista". Com outra posição escolhida
+  // (ex.: celular = último), o script abre esse no lugar, para Mac e celular não caírem no mesmo exame.
+  (() => {
+    const K_ENV = 'neomedMon2.enviadoEm', K_ESC = 'neomedMon2.escolhidoEm';
+    const pos = () => { try { return +(JSON.parse(localStorage.getItem('neomedMon1.cfg') || '{}').proximoPos || 1); } catch { return 1; } };
+    const vis = el => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
+    const recente = (k, ms) => Date.now() - (+localStorage.getItem(k) || 0) < ms;
+    document.addEventListener('click', ev => {
+      const b = ev.target.closest && ev.target.closest('button, [role=button], a');
+      if (b && /^Confirmar envio$/i.test((b.textContent || '').trim())) { localStorage.setItem(K_ENV, String(Date.now())); localStorage.setItem('neomedMon2.enviadoUrl', location.href); localStorage.removeItem(K_ESC); }
+    }, true);
+    const itens = () => {
+      const l = [...document.querySelectorAll('body *')].filter(el => el.children.length <= 2 && /^#[A-Z0-9]{5,}\s*\|\s*\S/.test((el.textContent || '').trim()) && (el.textContent || '').trim().length < 120 && vis(el) && !el.closest('#tm-neomed-host'));
+      return l.filter(el => !l.some(o => o !== el && el.contains(o))).sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top);
+    };
+    let ocupado = false, ultimaPag = 0;
+    setInterval(() => {
+      const n = pos(); if (n === 1 || ocupado) return;
+      const painel = /\/physician\/exams\/panel/.test(location.pathname);
+      if (painel && recente(K_ENV, 20000) && !recente(K_ESC, 20000)) {
+        const l = itens(); if (!l.length) return;
+        if (n === 999 && Date.now() - ultimaPag > 4000) {   // vai à última página da lista antes
+          const pags = [...document.querySelectorAll('button, a, li, span')].filter(e => /^\d{1,3}$/.test((e.textContent || '').trim()) && vis(e) && !e.closest('#tm-neomed-host') && e.children.length === 0);
+          const maior = pags.sort((a, b) => +b.textContent - +a.textContent)[0];
+          if (maior && +maior.textContent > 1 && !/active|selected|current/i.test((maior.className || '') + (maior.parentElement && maior.parentElement.className || '')) && maior.getAttribute('aria-current') !== 'page') { ultimaPag = Date.now(); maior.click(); return; }
+        }
+        const alvo = n >= 99 ? l[l.length - 1] : l[Math.min(n, l.length) - 1];
+        localStorage.setItem(K_ESC, String(Date.now())); ocupado = true;
+        alvo.click(); setTimeout(() => { ocupado = false; }, 3000);
+        return;
+      }
+      // o Neomed foi mais rápido e já abriu o 1º: volta ao painel para abrir o escolhido
+      if (!painel && /\/physician\/exams\//.test(location.pathname) && location.href !== localStorage.getItem('neomedMon2.enviadoUrl') && recente(K_ENV, 20000) && !recente(K_ESC, 20000)) {
+        ocupado = true; location.href = 'https://app.neomed.tech/physician/exams/panel';
+      }
+    }, 150);
   })();
   // ---------- Painel: Enter = "Começar a laudar" (e confirma a janela "Tipos de exame") ----------
   document.addEventListener('keydown', ev => {
@@ -2736,7 +2774,7 @@ var qrcode = function() {
   const PAINEL_URL = location.origin + PAINEL_PATH;
   const NOME_ABA = 'neomed-monitor-v1';
   const K_CFG = 'neomedMon1.cfg', K_DONO = 'neomedMon1.dono', K_PIP = 'neomedMon1.pip', K_ULT = 'neomedMon1.ultimo';
-  const PADRAO = { ajustarPdf: 1, autoModelo: 1, enterComecar: 1, outroModo: 1, teclaN: 1, rolarEcg: 1, autoNormal: 1, autoConfirmar: 1, recapturar: 1, lim: 1, atualizar: 30, repetir: 30, silencio: 10, volume: 0.7, alarme: true, novo: 1, min: false, compacto: true, som: 0, escuro: false, laudosMin: 15, maxLista: 3, dispHoras: 2, lembrarMin: 120, celular: 1, prazoMin: 360, avisoAntesMin: 30, relogar: 1 };
+  const PADRAO = { proximoPos: 1, ajustarPdf: 1, autoModelo: 1, enterComecar: 1, outroModo: 1, teclaN: 1, rolarEcg: 1, autoNormal: 1, autoConfirmar: 1, recapturar: 1, lim: 1, atualizar: 30, repetir: 30, silencio: 10, volume: 0.7, alarme: true, novo: 1, min: false, compacto: true, som: 0, escuro: false, laudosMin: 15, maxLista: 3, dispHoras: 2, lembrarMin: 120, celular: 1, prazoMin: 360, avisoAntesMin: 30, relogar: 1 };
   const lerJSON = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
   const cfg = Object.assign({}, PADRAO, lerJSON(K_CFG) || {});
   const salvarCfg = () => localStorage.setItem(K_CFG, JSON.stringify(cfg));
@@ -3517,6 +3555,7 @@ button.disp-on{background:#6a1b9a!important;color:#fff!important;border-color:#6
         <label>Zoom do PDF</label><select data-c="ajustarPdf"><option value="1">Sempre ajustar à janela</option><option value="0">Deixar como vier</option></select>
         <label>Ao abrir exame</label><select data-c="rolarEcg"><option value="1">Rolar até o traçado do ECG</option><option value="0">Não rolar</option></select>
         <label>Clicar em outro modelo</label><select data-c="autoModelo"><option value="1">Já envia o laudo</option><option value="0">Só preenche</option></select>
+        <label>Próximo exame (neste aparelho)</label><select data-c="proximoPos"><option value="1">1º da lista (padrão)</option><option value="2">2º</option><option value="3">3º</option><option value="4">4º</option><option value="5">5º</option><option value="99">Último da página</option><option value="999">Último da fila</option></select>
         <label>Enter no painel</label><select data-c="enterComecar"><option value="1">Começar a laudar</option><option value="0">Nada</option></select>
         <label>Clicar em "Normal"</label><select data-c="autoNormal"><option value="1">Já envia o laudo</option><option value="0">Só preenche</option></select>
         <label>Reserva que expirou</label><select data-c="recapturar"><option value="1">Reservar de volta na hora (1 vez por exame)</option><option value="0">Só avisar</option></select>
