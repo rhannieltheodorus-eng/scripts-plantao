@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Monitor Neomed
 // @namespace    neomed-monitor
-// @version      2.25.0
+// @version      2.26.0
 // @updateURL    https://raw.githubusercontent.com/rhannieltheodorus-eng/scripts-plantao/main/monitor-neomed-v2.user.js
 // @downloadURL  https://raw.githubusercontent.com/rhannieltheodorus-eng/scripts-plantao/main/monitor-neomed-v2.user.js
 // @description  Avisa cada ECG novo na Neomed (inclusive no celular), reserva com um toque ou sozinho no modo Disponível, acompanha suas reservas e os laudados do dia.
@@ -197,6 +197,24 @@
       if (el.tagName === 'OBJECT') { const c = el.cloneNode(true); c.setAttribute('data', novo); el.replaceWith(c); }
       else el.setAttribute(attr, novo);
     }, 400);
+    // Celular/tablet: o Safari do iPhone mostra o PDF dentro da página sem ajustar. Troca por uma imagem do PDF
+    // ajustada à largura (o Safari desenha PDF em <img>); tocar abre o PDF inteiro. Se não der, volta ao normal.
+    if (matchMedia('(pointer: coarse)').matches) setInterval(() => {
+      if (!noLaudo() || (cfgL().ajustarPdf ?? 1) === 0) return;
+      const fr = [...document.querySelectorAll('iframe, embed, object')].filter(e => !e.dataset.tmImg && e.getBoundingClientRect().width > 150)
+        .sort((a, b) => b.getBoundingClientRect().width * b.getBoundingClientRect().height - a.getBoundingClientRect().width * a.getBoundingClientRect().height)[0];
+      if (!fr) return;
+      const url = (fr.getAttribute(fr.tagName === 'OBJECT' ? 'data' : 'src') || '').split('#')[0];
+      if (!url || /^about:|^javascript:/i.test(url)) return;
+      fr.dataset.tmImg = '1';
+      const img = new Image();
+      img.alt = 'ECG'; img.title = 'Toque para abrir o PDF inteiro';
+      img.style.cssText = 'display:block;width:100%;height:auto;max-height:80vh;object-fit:contain;background:#fff';
+      img.onload = () => { fr.style.display = 'none'; fr.after(img); };
+      img.onerror = () => { };   // Safari não desenhou: fica o PDF como estava
+      img.addEventListener('click', () => window.open(url, '_blank'));
+      img.src = url;
+    }, 700);
     function itemNormal() {
       const lembrado = localStorage.getItem(K_NORMAL);
       const c = itens(t => /\bnormal\b/i.test(t) && !/anormal|normalidade/i.test(t));
