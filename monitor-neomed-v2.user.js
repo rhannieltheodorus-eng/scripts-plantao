@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Monitor Neomed
 // @namespace    neomed-monitor
-// @version      2.28.2
+// @version      2.28.3
 // @updateURL    https://raw.githubusercontent.com/rhannieltheodorus-eng/scripts-plantao/main/monitor-neomed-v2.user.js
 // @downloadURL  https://raw.githubusercontent.com/rhannieltheodorus-eng/scripts-plantao/main/monitor-neomed-v2.user.js
 // @description  Avisa cada ECG novo na Neomed (inclusive no celular), reserva com um toque ou sozinho no modo Disponível, acompanha suas reservas e os laudados do dia.
@@ -3711,12 +3711,10 @@ button.disp-on{background:#6a1b9a!important;color:#fff!important;border-color:#6
       const b = document.createElement('b'); b.textContent = S.listaTotal ?? S.lista.length;
       li.append('📋 Sua lista: ', b);
       if (velho) {
-        li.append(' · reservada há mais tempo: às ' + hhmm(velho.desde) + ' (há ' + fmtEspera(t - velho.desde) + ')');
         const fx = faltaExpirar(velho, t);
-        if (fx !== null) { const x = document.createElement('b'); x.textContent = fx > 0 ? hhmm(velho.desde + cfg.prazoMin * 60000) + ' (em ' + fmtFalta(fx) + ')' : 'agora'; if (fx <= cfg.avisoAntesMin * 60000) x.style.color = '#d93a2b'; li.append(' · expira ', x); }
+        if (fx !== null) { const x = document.createElement('b'); x.textContent = fx > 0 ? hhmm(velho.desde + cfg.prazoMin * 60000) + ' (em ' + fmtFalta(fx) + ')' : 'agora'; if (fx <= cfg.avisoAntesMin * 60000) x.style.color = '#d93a2b'; li.append(' · ⏳ próxima expira ', x); }
       }
-      if (nDesc) li.append(document.createElement('br'), '❔ ' + nDesc + ' sem horário de reserva conhecido (já estava' + (nDesc > 1 ? 'm' : '') + ' na lista antes do monitor)' + (cfg.prazoMin > 0 ? ': expira' + (nDesc > 1 ? 'm' : '') + ' até ' + hhmm(ultDesc + cfg.prazoMin * 60000) : ''));
-      const md = resumoMedicoes(); if (md) li.append(document.createElement('br'), '⏱ ' + md);
+      if (false && nDesc) li.append(document.createElement('br'), '❔ ' + nDesc + ' sem horário de reserva conhecido (já estava' + (nDesc > 1 ? 'm' : '') + ' na lista antes do monitor)' + (cfg.prazoMin > 0 ? ': expira' + (nDesc > 1 ? 'm' : '') + ' até ' + hhmm(ultDesc + cfg.prazoMin * 60000) : ''));
       li.hidden = false;
     } else if (S.modoApi && !localStorage.getItem(K_VARS_LISTA)) { li.textContent = '📋 Clique uma vez na aba "Sua lista" da Neomed para eu acompanhar suas reservas.'; li.hidden = false; }
     else li.hidden = true;
