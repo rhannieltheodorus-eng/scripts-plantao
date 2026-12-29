@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Monitor Neomed
 // @namespace    neomed-monitor
-// @version      2.28.1
+// @version      2.28.2
 // @updateURL    https://raw.githubusercontent.com/rhannieltheodorus-eng/scripts-plantao/main/monitor-neomed-v2.user.js
 // @downloadURL  https://raw.githubusercontent.com/rhannieltheodorus-eng/scripts-plantao/main/monitor-neomed-v2.user.js
 // @description  Avisa cada ECG novo na Neomed (inclusive no celular), reserva com um toque ou sozinho no modo Disponível, acompanha suas reservas e os laudados do dia.
@@ -3781,7 +3781,7 @@ button.disp-on{background:#6a1b9a!important;color:#fff!important;border-color:#6
       m.append(l);
     };
     linha([[S.n, 'n', null, S.tipo === 'falha']], [
-      [S.lista ? '📋 ' : null, S.lista && (S.listaTotal ?? S.lista.length) + ((r => r && r.exato ? ' · ' + fmtEspera(t - r.desde) : '')(reservaMaisAntiga())), 'li'],
+      [S.lista ? '📋 ' : null, S.lista && (S.listaTotal ?? S.lista.length) + ((r => { if (!r || !r.exato) return ''; const fx = faltaExpirar(r, t); return fx === null ? ' · ' + fmtEspera(t - r.desde) : ' · ⏳' + (fx > 0 ? fmtFalta(fx) : 'agora'); })(reservaMaisAntiga())), 'li'],
       ...((r => { const fx = r && r.exato ? faltaExpirar(r, t) : null; return fx === null || !S.lista || !S.lista.length || fx > Math.max(60, cfg.avisoAntesMin) * 60000 ? [] : [['⌛ ', (fx > 0 ? (r.exato ? '' : '≤') + fmtFalta(fx) : 'já'), fx <= cfg.avisoAntesMin * 60000 ? 'exp' : '']]; })(reservaMaisAntiga())),
       [S.laud !== null ? '✅ ' : null, S.laud],
       [S.esperaDesde ? '⏱ ' : null, S.esperaDesde && fmtEspera(t - S.esperaDesde)],
