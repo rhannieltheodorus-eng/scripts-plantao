@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Monitor Neomed
 // @namespace    neomed-monitor
-// @version      2.32.0
+// @version      2.33.0
 // @updateURL    https://raw.githubusercontent.com/rhannieltheodorus-eng/scripts-plantao/main/monitor-neomed-v2.user.js
 // @downloadURL  https://raw.githubusercontent.com/rhannieltheodorus-eng/scripts-plantao/main/monitor-neomed-v2.user.js
 // @description  Avisa cada ECG novo na Neomed (inclusive no celular), reserva com um toque ou sozinho no modo Disponível, acompanha suas reservas e os laudados do dia.
@@ -3466,6 +3466,7 @@ var qrcode = function() {
 .num{text-align:center}.num span{display:block;font-size:12px;color:#555}.num b{display:block;font-size:44px;line-height:1.1;color:#c2185b}
 .velho .num b{color:#999;text-decoration:line-through}
 .status{font-size:11px;color:#555;text-align:center;margin:4px 0 6px}
+.status{font-size:10px!important;opacity:.6}.botoes button{border-radius:8px!important}
 .botoes{display:grid;grid-template-columns:1fr 1fr;gap:5px}
 .botoes button{padding:6px 4px;border:1px solid #bbb;border-radius:6px;background:#eee;cursor:pointer;font-size:12px;font-weight:600}
 button.ligado{background:#1f7a3f;color:#fff;border-color:#1f7a3f}button.desligado{background:#b3261e;color:#fff;border-color:#b3261e}
@@ -3536,17 +3537,19 @@ button.disp-on{background:#6a1b9a!important;color:#fff!important;border-color:#6
     <div class="status" data-v="status"></div>
     <div class="outro" data-v="outro" hidden></div>
     <div class="botoes">
+      <button data-a="disp" class="largo"></button>
       <button data-a="alarme"></button>
       <button data-a="silenciar"></button>
-      <button data-a="testar">Testar som</button>
-      <button data-a="agora">Atualizar agora</button>
-      <button data-a="pip2">Janela flutuante</button>
-      <button data-a="notif">Ativar notificações</button>
-      <button data-a="disp" class="largo"></button>
-      <button data-a="res1" class="largo">Reservar 1 agora</button>
     </div>
     <div class="acao" data-v="acao" hidden></div>
-    <details><summary>Configurações</summary>
+    <details><summary>Mais</summary>
+      <div class="botoes" style="margin-bottom:8px">
+        <button data-a="res1">Reservar 1 agora</button>
+        <button data-a="agora">Atualizar agora</button>
+        <button data-a="testar">Testar som</button>
+        <button data-a="pip2">Janela flutuante</button>
+        <button data-a="notif" class="largo">Ativar notificações</button>
+      </div>
       <div class="grade">
         <label>Alarme a partir de (exames)</label><input type="number" min="0" data-c="lim">
         <label>Atualizar a cada (s)</label><input type="number" min="10" max="600" data-c="atualizar">
