@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Monitor Neomed
 // @namespace    neomed-monitor
-// @version      2.36.0
+// @version      2.36.1
 // @updateURL    https://raw.githubusercontent.com/rhannieltheodorus-eng/scripts-plantao/main/monitor-neomed-v2.user.js
 // @downloadURL  https://raw.githubusercontent.com/rhannieltheodorus-eng/scripts-plantao/main/monitor-neomed-v2.user.js
 // @description  Avisa cada ECG novo na Neomed (inclusive no celular), reserva com um toque ou sozinho no modo Disponível, acompanha suas reservas e os laudados do dia.
@@ -386,13 +386,14 @@
     if (item) { ev.preventDefault(); ev.stopPropagation(); item.click(); return; }
     ev.preventDefault(); ev.stopPropagation();
     (async () => {
-      let primeiro = bts()[0];
-      if (!primeiro) {   // celular: o "Começar a laudar" fica dentro do menu ☰ do topo: abre o menu primeiro
-        const menu = [...document.querySelectorAll('button, [role=button], a, div, span')].find(x => {
+      let primeiro = bts()[0], abriuMenu = false;
+      const acharMenu = () => [...document.querySelectorAll('button, [role=button], a, div, span')].find(x => {
           const r = x.getBoundingClientRect();
           return r.width >= 16 && r.width <= 64 && r.height >= 16 && r.height <= 64 && r.top < 110 && r.left > innerWidth * 0.7 && x.querySelector('svg, i, span, div') && !(x.textContent || '').trim() && !x.closest('[id^="tm-"]');
         });
-        if (menu) menu.click();
+      if (!primeiro) {   // celular: o "Começar a laudar" fica dentro do menu ☰ do topo: abre o menu primeiro
+        const menu = acharMenu();
+        if (menu) { menu.click(); abriuMenu = true; }
         for (let i = 0; i < 15 && !(primeiro = bts()[0]); i++) await new Promise(r => setTimeout(r, 150));
       }
       if (!primeiro) return;
@@ -400,7 +401,15 @@
     // a janela "Tipos de exame" tem o seu próprio "Começar a laudar": aperta esse também
     const ini = Date.now(), t = setInterval(() => {
       const outro = bts().find(b => b !== primeiro);
-      if (outro) { clearInterval(t); outro.click(); }
+      if (outro) {
+        clearInterval(t); outro.click();
+        // celular: o menu ☰ continua aberto por cima do exame ("Parar de laudar", "Sair"…): fecha no ✕ do topo
+        if (abriuMenu) { const i2 = Date.now(), t2 = setInterval(() => {
+          const parar = [...document.querySelectorAll('button, [role=button], a')].find(x => /^Parar de laudar/i.test((x.textContent || '').trim()) && vis(x) && !x.closest('[id^="tm-"]'));
+          if (parar && /\/physician\/exams\/(?!panel)/.test(location.pathname)) { const x = acharMenu(); if (x) x.click(); clearInterval(t2); }
+          else if (Date.now() - i2 > 10000) clearInterval(t2);
+        }, 250); }
+      }
       else if (Date.now() - ini > 3000) clearInterval(t);
     }, 120);
     })();
