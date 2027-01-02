@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Monitor Neomed
 // @namespace    neomed-monitor
-// @version      2.28.3
+// @version      2.29.0
 // @updateURL    https://raw.githubusercontent.com/rhannieltheodorus-eng/scripts-plantao/main/monitor-neomed-v2.user.js
 // @downloadURL  https://raw.githubusercontent.com/rhannieltheodorus-eng/scripts-plantao/main/monitor-neomed-v2.user.js
 // @description  Avisa cada ECG novo na Neomed (inclusive no celular), reserva com um toque ou sozinho no modo Disponível, acompanha suas reservas e os laudados do dia.
@@ -2774,7 +2774,7 @@ var qrcode = function() {
   const PAINEL_URL = location.origin + PAINEL_PATH;
   const NOME_ABA = 'neomed-monitor-v1';
   const K_CFG = 'neomedMon1.cfg', K_DONO = 'neomedMon1.dono', K_PIP = 'neomedMon1.pip', K_ULT = 'neomedMon1.ultimo';
-  const PADRAO = { proximoPos: 1, ajustarPdf: 1, autoModelo: 1, enterComecar: 1, outroModo: 1, teclaN: 1, rolarEcg: 1, autoNormal: 1, autoConfirmar: 1, recapturar: 1, lim: 1, atualizar: 30, repetir: 30, silencio: 10, volume: 0.7, alarme: true, novo: 1, min: false, compacto: true, som: 0, escuro: false, laudosMin: 15, maxLista: 3, dispHoras: 2, lembrarMin: 120, celular: 1, prazoMin: 360, avisoAntesMin: 30, relogar: 1 };
+  const PADRAO = { vibrar: 10, proximoPos: 1, ajustarPdf: 1, autoModelo: 1, enterComecar: 1, outroModo: 1, teclaN: 1, rolarEcg: 1, autoNormal: 1, autoConfirmar: 1, recapturar: 1, lim: 1, atualizar: 30, repetir: 30, silencio: 10, volume: 0.7, alarme: true, novo: 1, min: false, compacto: true, som: 0, escuro: false, laudosMin: 15, maxLista: 3, dispHoras: 2, lembrarMin: 120, celular: 1, prazoMin: 360, avisoAntesMin: 30, relogar: 1 };
   const lerJSON = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
   const cfg = Object.assign({}, PADRAO, lerJSON(K_CFG) || {});
   const salvarCfg = () => localStorage.setItem(K_CFG, JSON.stringify(cfg));
@@ -3383,6 +3383,11 @@ var qrcode = function() {
     S.chave = chave;
     if (!tipo) { S.ultimoSom = 0; return; }
     if (cfg.alarme && t >= S.silencioAte && t - S.ultimoSom >= cfg.repetir * 1000) { S.ultimoSom = t; tocar(tipo); }
+    // fila acumulando: push no celular (ntfy, prioridade alta = vibra), no máx. 1 a cada cfg.vibrar min, respeitando o "Silenciar"
+    if (tipo === 'fila' && +cfg.vibrar > 0 && (() => { try { return souMonitor; } catch { return false; } })() && t >= S.silencioAte && t - (S.ultimoVibrar || 0) >= cfg.vibrar * 60000) {
+      S.ultimoVibrar = t;
+      window.postMessage({ __plantao: 'push', site: 'neomed', titulo: '🔔 Neomed: fila acumulando', texto: msg, prioridade: 4, tags: ['bell'] }, location.origin);
+    }
   }
 
 
@@ -3562,6 +3567,7 @@ button.disp-on{background:#6a1b9a!important;color:#fff!important;border-color:#6
         <label>Entrar de novo sozinho se deslogar</label><select data-c="relogar"><option value="1">Sim (usa o login que o Chrome preenche)</option><option value="0">Não</option></select>
         <label>Mostrar TeleECG</label><select data-c="outroModo"><option value="1">Só quando estiver aberto (some 2 h depois de fechar)</option><option value="2">Sempre</option><option value="0">Nunca</option></select>
         <label>Avisos no celular</label><select data-c="celular"><option value="0">Nenhum (só widget)</option><option value="1">Só importantes (reserva expirando/perdida)</option><option value="2">Todos (exame novo, reservas, lembretes)</option></select>
+        <label>Vibrar no celular se acumular</label><select data-c="vibrar"><option value="10">Sim, a cada 10 min</option><option value="5">Sim, a cada 5 min</option><option value="20">Sim, a cada 20 min</option><option value="0">Não</option></select>
         <label>Tipo de som</label><select data-c="som"><option value="0">Clássico</option><option value="1">8-bit (videogame)</option><option value="2">Aventura (harpa)</option></select>
         <label>Volume</label><input type="range" min="0" max="1" step="0.05" data-c="volume">
       </div>

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Monitor Fila TeleECG 3.0
 // @namespace    teleecg-monitor
-// @version      3.9.7
+// @version      3.9.8
 // @updateURL    https://raw.githubusercontent.com/rhannieltheodorus-eng/scripts-plantao/main/monitor-teleecg-v3.user.js
 // @downloadURL  https://raw.githubusercontent.com/rhannieltheodorus-eng/scripts-plantao/main/monitor-teleecg-v3.user.js
 // @description  Monitora a "Fila de exames" (U/P/E) da Gestão Especialista, com alarme, notificações e janela flutuante permanente.
@@ -19,7 +19,7 @@
   const NOME_ABA = 'teleecg-monitor-v3';
   const K_CFG = 'teleecgMon3.cfg', K_DONO = 'teleecgMon3.dono', K_PIP = 'teleecgMon3.pip',
         K_CLIQUE = 'teleecgMon3.clique', K_RECARREGA = 'teleecgMon3.recarrega', K_PAUSA = 'teleecgMon3.pausaAte';
-  const PADRAO = { outroModo: 1, limU: 5, limP: 0, limE: 0, limT: 15, atualizar: 60, repetir: 15, silencio: 15, volume: 0.7, alarme: true, min: false, compacto: true, som: 0, escuro: false, rapido: 20, soUrg: 0 };
+  const PADRAO = { vibrar: 10, outroModo: 1, limU: 5, limP: 0, limE: 0, limT: 15, atualizar: 60, repetir: 15, silencio: 15, volume: 0.7, alarme: true, min: false, compacto: true, som: 0, escuro: false, rapido: 20, soUrg: 0 };
   const lerJSON = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
   const cfg = Object.assign({}, PADRAO, lerJSON(K_CFG) || {});
   const salvarCfg = () => localStorage.setItem(K_CFG, JSON.stringify(cfg));
@@ -250,6 +250,11 @@
     S.chaveAlerta = chave;
     if (!tipo) { S.ultimoSom = 0; return; }
     if (cfg.alarme && t >= S.silencioAte && t - S.ultimoSom >= cfg.repetir * 1000) { S.ultimoSom = t; tocar(tipo); }
+    // fila acumulando: push no celular (ntfy, prioridade alta = vibra), no máx. 1 a cada cfg.vibrar min, respeitando o "Silenciar"
+    if (tipo === 'fila' && +cfg.vibrar > 0 && (() => { try { return souMonitor; } catch { return false; } })() && t >= S.silencioAte && t - (S.ultimoVibrar || 0) >= cfg.vibrar * 60000) {
+      S.ultimoVibrar = t;
+      window.postMessage({ __plantao: 'push', site: 'teleecg', titulo: '🔔 TeleECG: fila acumulando', texto: msg, prioridade: 4, tags: ['bell'] }, location.origin);
+    }
   }
 
 
@@ -431,6 +436,7 @@ details{margin-top:6px;font-size:12px}summary{cursor:pointer;color:#444}
         <label>Alarme da fila</label><select data-c="soUrg"><option value="0">Todos os limites</option><option value="1">Só urgentes</option></select>
         <label>Repetir alarme a cada (s)</label><input type="number" min="5" max="600" data-c="repetir">
         <label>Silenciar por (min)</label><input type="number" min="1" max="240" data-c="silencio">
+        <label>Vibrar no celular se acumular</label><select data-c="vibrar"><option value="10">Sim, a cada 10 min</option><option value="5">Sim, a cada 5 min</option><option value="20">Sim, a cada 20 min</option><option value="0">Não</option></select>
         <label>Tipo de som</label><select data-c="som"><option value="0">Clássico</option><option value="1">8-bit (videogame)</option><option value="2">Aventura (harpa)</option></select>
         <label>Volume</label><input type="range" min="0" max="1" step="0.05" data-c="volume">
       </div>
