@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Amostras TeleECG (passar sozinho)
 // @namespace    teleecg-amostras
-// @version      1.39.0
+// @version      1.40.0
 // @updateURL    https://raw.githubusercontent.com/rhannieltheodorus-eng/scripts-plantao/main/amostras-teleecg.user.js
 // @downloadURL  https://raw.githubusercontent.com/rhannieltheodorus-eng/scripts-plantao/main/amostras-teleecg.user.js
 // @description  Na página de laudo, mostra cada amostra (1, 2, 3, X...) por alguns segundos, uma após a outra, para você olhar todas sem clicar. Setas ← → (ou [ ]) trocam na hora. Não mexe no laudo.
@@ -129,7 +129,7 @@
     setTimeout(() => { location.href = location.origin + '/teleecg/teleDiagnostico/GestaoEspecialista.xhtml'; }, 600);
   }, 700);
   const K = 'teleecgAmostras.seg';
-  let seg = +localStorage.getItem('teleecgAmostras.seg2') || 0.3;   // padrão: o mais rápido que ainda desenha cada traçado            // segundos em cada amostra
+  let seg = 0.15;   // fixo, o mais rápido (o controle − / + saiu do painel)   // padrão: o mais rápido que ainda desenha cada traçado            // segundos em cada amostra
   let lista = [], atual = -1, timer = null, vistos = new Set(), exameVisto = '';
 
   // As amostras são os botões da coluna à esquerda do traçado com "1", "2", "3"... ou "X".
@@ -216,9 +216,6 @@
     tx.textContent = lista.length < 2 ? 'Amostras: não encontrei (' + lista.length + ')' : 'Amostra ' + (atual + 1) + '/' + lista.length + (vistos.size >= lista.length ? ' · todas vistas ✓' : ' · próxima em ' + seg + ' s');
     const b = (r, f, t) => { const x = document.createElement('button'); x.textContent = r; x.title = t; x.style.cssText = 'cursor:pointer;border:0;border-radius:4px;padding:2px 7px;margin-left:4px;background:#f2f2f2 !important;color:#111 !important;font:bold 12px/1.3 system-ui,sans-serif !important;text-shadow:none !important;min-width:20px'; x.onclick = f; return x; };
     box.append(tx,
-      b('−', () => { seg = Math.max(0.2, +(seg - (seg <= 1 ? 0.1 : seg <= 2 ? 0.5 : 1)).toFixed(1)); localStorage.setItem('teleecgAmostras.seg2', seg); painel(); rodar(); }, 'Menos tempo em cada'),
-      b(seg + ' s', () => { }, 'Tempo em cada amostra'),
-      b('+', () => { seg = Math.min(15, +(seg + (seg < 1 ? 0.1 : seg < 2 ? 0.5 : 1)).toFixed(1)); localStorage.setItem('teleecgAmostras.seg2', seg); painel(); rodar(); }, 'Mais tempo em cada'),
       b('↻', iniciar, 'Passar todas de novo'));
     if (estadoEsp) {
       const e = b('🔁 ' + (esperarLigado ? 'Próximo exame: ' + estadoEsp : 'Apertar "Próximo exame" sozinho: desligado'), () => { esperarLigado = !esperarLigado; localStorage.setItem(K_ESP, esperarLigado ? '1' : '0'); ultimaAtividade = Date.now(); estadoEsp = esperarLigado ? 'tentando a cada ' + intEsp + ' s (0x)' : 'desligado'; painel(); }, 'Clique para ligar/desligar');
