@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Amostras TeleECG (passar sozinho)
 // @namespace    teleecg-amostras
-// @version      1.37.0
+// @version      1.38.0
 // @updateURL    https://raw.githubusercontent.com/rhannieltheodorus-eng/scripts-plantao/main/amostras-teleecg.user.js
 // @downloadURL  https://raw.githubusercontent.com/rhannieltheodorus-eng/scripts-plantao/main/amostras-teleecg.user.js
 // @description  Na página de laudo, mostra cada amostra (1, 2, 3, X...) por alguns segundos, uma após a outra, para você olhar todas sem clicar. Setas ← → (ou [ ]) trocam na hora. Não mexe no laudo.
@@ -306,6 +306,14 @@
     const c = [...document.querySelectorAll('button, input[type=button], input[type=submit], a, span, div, td')].filter(el => !el.closest('#tm-amostras') && re.test(rotulo(el)) && rotulo(el).length < 40 && visivelT(el));
     return c.filter(el => !c.some(o => o !== el && el.contains(o)))[0] || null;
   }
+  setInterval(() => {
+    let f = null; try { f = JSON.parse(localStorage.getItem('teleecgMon.fila') || 'null'); } catch { }
+    let el = document.getElementById('tm-fila-local');
+    if (!f || Date.now() - f.ts > 180000 || !box) { if (el) el.remove(); return; }
+    if (!el || !box.contains(el)) { el = document.createElement('span'); el.id = 'tm-fila-local'; el.style.cssText = 'margin-left:8px;padding:1px 7px;border-radius:4px;background:#333;font-weight:700'; box.prepend(el); }
+    const v = r => { const x = (f.nums || []).find(n => n.r === r); return x ? x.v : '?'; };
+    el.textContent = '📥 U ' + v('Urgentes') + ' · P ' + v('Pref.') + ' · E ' + v('Eletivos');
+  }, 2000);
   function faixa(txt, cor) { (window.__tmPassosN = window.__tmPassosN || []).push(txt); if (window.__tmPassosN.length > 12) window.__tmPassosN.shift(); box.querySelectorAll('.tm-faixa').forEach(x => x.remove()); const t = document.createElement('span'); t.className = 'tm-faixa'; t.textContent = ' · ' + txt; t.style.cssText = 'margin-left:6px;padding:1px 6px;border-radius:4px;background:' + cor; box.append(t); }
   function esperar(cond, ms) { return new Promise(res => { const ini = Date.now(), t = setInterval(() => { const v = cond(); if (v || Date.now() - ini > ms || !cascata) { clearInterval(t); res(cascata ? v : null); } }, 80); }); }
   const txt = () => document.body.textContent;
@@ -380,16 +388,23 @@
   document.addEventListener('click', ev => {
     if (!ev.isTrusted || cascata || localStorage.getItem('teleecgAmostras.normalMouse') === '0') return;
     const el = ev.target.closest && ev.target.closest('button,a,input,[onclick],.btn,[role=button]');
-    if (!el || el.closest('#tm-amostras, #tm-botoes-grandes') || !/^NORMAL$/i.test(rotulo(el))) return;
+    if (!el || el.closest('#tm-amostras, #tm-botoes-grandes')) return;
+    const rot = rotulo(el);
+    // NORMAL ou qualquer botão rápido do mesmo grupo (AIRV, SAE, BRE, APRV…)
+    const grupo = el.parentElement && el.parentElement.closest('div,td,tr,table,ul');
+    const rapido = /^NORMAL$/i.test(rot) || (rot.length <= 14 && grupo && [...grupo.querySelectorAll('button,a,input,[onclick],.btn')].some(x => x !== el && /^NORMAL$/i.test(rotulo(x))));
+    if (!rapido) return;
+    const eNormal = /^NORMAL$/i.test(rot);
     if (!semDiag()) return;                       // já havia outro diagnóstico: você finaliza (F)
     cascata = {};
     (async () => {
       try {
-        painel(); faixa('NORMAL (mouse): esperando entrar…', '#1f7a3f');
-        if (!(await esperar(() => temNormal() && !semDiag(), 10000))) throw new Error('o diagnóstico normal não entrou');
+        painel(); faixa(rot + ' (mouse): esperando entrar…', '#1f7a3f');
+        if (!(await esperar(() => !semDiag() && (!eNormal || temNormal()), 10000))) throw new Error('o diagnóstico não entrou');
+        await new Promise(r => setTimeout(r, 400));
         await amostrasVistas(); if (!cascata) return;
-        await finalizarESalvar('Normal');
-      } catch (e) { cascata = null; painel(); faixa('NORMAL parou: ' + e.message, '#a33'); }
+        await finalizarESalvar(rot);
+      } catch (e) { cascata = null; painel(); faixa(rot + ' parou: ' + e.message, '#a33'); }
     })();
   }, true);
   async function finalizarAtalho() {

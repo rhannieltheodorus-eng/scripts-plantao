@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Monitor Fila TeleECG 3.0
 // @namespace    teleecg-monitor
-// @version      3.10.0
+// @version      3.11.0
 // @updateURL    https://raw.githubusercontent.com/rhannieltheodorus-eng/scripts-plantao/main/monitor-teleecg-v3.user.js
 // @downloadURL  https://raw.githubusercontent.com/rhannieltheodorus-eng/scripts-plantao/main/monitor-teleecg-v3.user.js
 // @description  Monitora a "Fila de exames" (U/P/E) da Gestão Especialista, com alarme, notificações e janela flutuante permanente.
@@ -269,6 +269,7 @@
     const chavePub = JSON.stringify(nums) + S.lu + S.lp + S.le + resumo + '|' + S.tipo + '|' + String(S.msg).replace(/\d+/g, '');
     if (chavePub === ultimaChavePub && agora() - ultimaPub < 10000) return;
     ultimaChavePub = chavePub; ultimaPub = agora();
+    try { localStorage.setItem('teleecgMon.fila', JSON.stringify({ nums, ts: Date.now() })); } catch { }
     window.postMessage({ __plantao: 'estado', site: SITE, estado: { nome: NOME_SITE, resumo, nums, laudados: S.lu === null ? null : S.lu + S.lp + S.le, tipo: S.tipo, msg: S.msg, ts: agora() } }, location.origin);
   }
   addEventListener('message', ev => {

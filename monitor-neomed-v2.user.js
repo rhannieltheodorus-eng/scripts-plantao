@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Monitor Neomed
 // @namespace    neomed-monitor
-// @version      2.31.0
+// @version      2.32.0
 // @updateURL    https://raw.githubusercontent.com/rhannieltheodorus-eng/scripts-plantao/main/monitor-neomed-v2.user.js
 // @downloadURL  https://raw.githubusercontent.com/rhannieltheodorus-eng/scripts-plantao/main/monitor-neomed-v2.user.js
 // @description  Avisa cada ECG novo na Neomed (inclusive no celular), reserva com um toque ou sozinho no modo Disponível, acompanha suas reservas e os laudados do dia.
@@ -190,12 +190,16 @@
     // PDF do exame sempre "Ajustar à janela": acrescenta #zoom=page-fit (Firefox) e #view=Fit (Chrome) ao endereço do PDF.
     setInterval(() => {
       if (!noLaudo() || (cfgL().ajustarPdf ?? 1) === 0) return;
-      const el = maiorTracado(); if (!el || !/^(IFRAME|EMBED|OBJECT)$/.test(el.tagName)) return;
-      const attr = el.tagName === 'OBJECT' ? 'data' : 'src', url = el.getAttribute(attr) || '';
-      if (!url || /^about:|^javascript:/i.test(url) || /[#&](zoom|view)=/i.test(url)) return;
-      const novo = url + (url.includes('#') ? '&' : '#') + 'zoom=page-fit&view=Fit';
-      if (el.tagName === 'OBJECT') { const c = el.cloneNode(true); c.setAttribute('data', novo); el.replaceWith(c); }
-      else el.setAttribute(attr, novo);
+      // todos os PDFs visíveis (exames com vários registros: "Registro 1", "Registro 2"…), não só o maior
+      for (const el of document.querySelectorAll('iframe, embed, object')) {
+        if (el.dataset.tmImg || el.getBoundingClientRect().width < 150) continue;
+        const attr = el.tagName === 'OBJECT' ? 'data' : 'src', url = el.getAttribute(attr) || '';
+        if (!url || /^about:|^javascript:/i.test(url) || /[#&](zoom|view)=/i.test(url)) continue;
+        if (!/^blob:|\.pdf|pdf|storage|amazonaws|exam|file|download/i.test(url)) continue;
+        const novo = url + (url.includes('#') ? '&' : '#') + 'zoom=page-fit&view=Fit';
+        // recria o elemento: só trocar o "#" não recarrega o visor e o zoom ficava em 90%
+        const c = el.cloneNode(true); c.setAttribute(attr, novo); el.replaceWith(c);
+      }
     }, 400);
     // Celular/tablet: o Safari do iPhone mostra o PDF dentro da página sem ajustar. Troca por uma imagem do PDF
     // ajustada à largura (o Safari desenha PDF em <img>); tocar abre o PDF inteiro. Se não der, volta ao normal.
