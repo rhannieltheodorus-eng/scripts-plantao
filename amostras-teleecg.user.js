@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Amostras TeleECG (passar sozinho)
 // @namespace    teleecg-amostras
-// @version      1.34.0
+// @version      1.35.0
 // @updateURL    https://raw.githubusercontent.com/rhannieltheodorus-eng/scripts-plantao/main/amostras-teleecg.user.js
 // @downloadURL  https://raw.githubusercontent.com/rhannieltheodorus-eng/scripts-plantao/main/amostras-teleecg.user.js
 // @description  Na página de laudo, mostra cada amostra (1, 2, 3, X...) por alguns segundos, uma após a outra, para você olhar todas sem clicar. Setas ← → (ou [ ]) trocam na hora. Não mexe no laudo.
@@ -500,6 +500,32 @@
     mk('FINALIZAR', '#1565c0', () => { if (semExameVisivel()) return faixa('sem exame aberto', '#555'); const sp = acharBotao(/^Salvar\s*\/\s*Pr[oó]ximo$/i); if (sp && !cascata) { clicarComoMouse(sp); return; } finalizarAtalho(); });
     mk('✕', '#555', () => { if (cascata) { cascata = null; faixa('cancelado', '#555'); } });
     bar.lastChild.style.flex = '0 0 64px';
+    // Fila vinda do Mac (o mesmo resumo do widget, pelo ntfy): aparece acima dos botões
+    const fila = document.createElement('div');
+    fila.style.cssText = 'position:absolute;left:10px;right:10px;top:-30px;height:26px;border-radius:8px;background:rgba(20,20,20,.85);color:#fff;font:600 14px system-ui;display:flex;align-items:center;justify-content:center';
+    bar.style.position = 'fixed'; bar.append(fila);
+    const K_T = 'teleecgAmostras.topicoFila';
+    const mostrarFila = txt => { fila.textContent = txt; };
+    fila.addEventListener('click', () => {
+      const v = prompt('Cole o código da fila (no Mac: painel do Monitor Neomed › Configurações › "Copiar código da fila p/ o celular"):', localStorage.getItem(K_T) || '');
+      if (v !== null) { localStorage.setItem(K_T, v.trim()); lerFila(); }
+    });
+    async function lerFila() {
+      const t = localStorage.getItem(K_T) || '';
+      if (!/^[\w-]{6,64}$/.test(t)) return mostrarFila('📡 Fila: toque aqui para ligar');
+      try {
+        const r = await fetch('https://ntfy.sh/' + t + '/json?poll=1&since=45m', { cache: 'no-store' });
+        const linhas = (await r.text()).trim().split('\n').filter(Boolean);
+        let st = null, ts = 0;
+        for (const l of linhas) { try { const ev = JSON.parse(l); if (ev.event === 'message') { st = JSON.parse(ev.message); ts = ev.time * 1000; } } catch { } }
+        if (!st) return mostrarFila('📡 Fila: sem dados do Mac nos últimos 45 min');
+        const min = Math.round((Date.now() - ts) / 60000), p = [];
+        if (st.t) p.push('TeleECG U ' + (st.t.u ?? '?') + ' · P ' + (st.t.p ?? '?') + ' · E ' + (st.t.e ?? '?'));
+        if (st.n) p.push('Neomed ' + (st.n.q ?? '?'));
+        mostrarFila('📡 ' + (p.join('  |  ') || 'sem números') + ' · há ' + min + ' min');
+      } catch { mostrarFila('📡 Fila: não consegui ler agora'); }
+    }
+    lerFila(); setInterval(lerFila, 60000);
     document.body.append(bar);
     document.body.style.paddingBottom = '96px';
   })();

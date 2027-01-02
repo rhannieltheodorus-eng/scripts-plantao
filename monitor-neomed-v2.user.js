@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Monitor Neomed
 // @namespace    neomed-monitor
-// @version      2.29.0
+// @version      2.30.0
 // @updateURL    https://raw.githubusercontent.com/rhannieltheodorus-eng/scripts-plantao/main/monitor-neomed-v2.user.js
 // @downloadURL  https://raw.githubusercontent.com/rhannieltheodorus-eng/scripts-plantao/main/monitor-neomed-v2.user.js
 // @description  Avisa cada ECG novo na Neomed (inclusive no celular), reserva com um toque ou sozinho no modo Disponível, acompanha suas reservas e os laudados do dia.
@@ -3577,7 +3577,7 @@ button.disp-on{background:#6a1b9a!important;color:#fff!important;border-color:#6
       <div class="qr" data-v="qr" hidden></div>
       <div class="dica" style="margin-top:8px"><b>📱 Widget do iPhone</b> (app gratuito Scriptable): resumo dos dois plantões na tela inicial e na tela bloqueada.</div>
       <div class="dica" data-v="widst"></div>
-      <div class="botoes" style="margin-top:6px"><button data-a="widliga" class="largo"></button><button data-a="widcopiar">Copiar script</button><button data-a="widbaixar">Baixar arquivo</button></div>
+      <div class="botoes" style="margin-top:6px"><button data-a="widliga" class="largo"></button><button data-a="widcopiar">Copiar script</button><button data-a="widbaixar">Baixar arquivo</button><button data-a="widtopico" class="largo">Copiar código da fila p/ o celular (Safari)</button></div>
     </details>
   </div>
 </div>
@@ -3655,7 +3655,7 @@ button.disp-on{background:#6a1b9a!important;color:#fff!important;border-color:#6
         }
       }
     }
-    if (a === 'widliga' || a === 'widcopiar' || a === 'widbaixar') {
+    if (a === 'widliga' || a === 'widcopiar' || a === 'widbaixar' || a === 'widtopico') {
       const te = S.ntfy && /^[\w-]{6,64}$/.test(S.ntfy.estado || '') ? S.ntfy.estado : null, ativo = !!(S.ntfy && S.ntfy.widget && S.ntfy.widget.ativo);
       if (!te) S.ultimaAcao = '⚠️ Atualize o script "Ponte Monitores Plantão" para a versão 1.4 e recarregue esta página.';
       else {
@@ -3664,6 +3664,11 @@ button.disp-on{background:#6a1b9a!important;color:#fff!important;border-color:#6
         if (S.ntfy.widget) S.ntfy.widget.ativo = ligar;
         S.ultimaAcao = ligar ? '📱 Widget ligado: o Mac envia o resumo para o iPhone.' : '📱 Widget desligado: o Mac parou de enviar o resumo.';
         const sc = scriptWidget(te);
+        if (a === 'widtopico') {
+          const bt = $('[data-a=widtopico]');
+          navigator.clipboard.writeText(te).then(() => { bt.textContent = 'Copiado ✓ (cole no celular)'; setTimeout(() => bt.textContent = 'Copiar código da fila p/ o celular (Safari)', 3000); S.ultimaAcao = '📱 Código copiado. No celular, toque em "Fila" na barra do laudo e cole.'; }, () => { prompt('Copie este código:', te); });
+          atualizarTela(); return;
+        }
         if (a === 'widcopiar') {
           const bt = $('[data-a=widcopiar]');
           navigator.clipboard.writeText(sc).then(() => { bt.textContent = 'Copiado ✓'; setTimeout(() => bt.textContent = 'Copiar script', 2500); S.ultimaAcao = '📱 Script copiado. No iPhone: Scriptable › + › colar.'; },
