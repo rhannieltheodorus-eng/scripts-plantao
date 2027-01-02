@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Monitor Neomed
 // @namespace    neomed-monitor
-// @version      2.34.0
+// @version      2.35.0
 // @updateURL    https://raw.githubusercontent.com/rhannieltheodorus-eng/scripts-plantao/main/monitor-neomed-v2.user.js
 // @downloadURL  https://raw.githubusercontent.com/rhannieltheodorus-eng/scripts-plantao/main/monitor-neomed-v2.user.js
 // @description  Avisa cada ECG novo na Neomed (inclusive no celular), reserva com um toque ou sozinho no modo Disponível, acompanha suas reservas e os laudados do dia.
@@ -378,7 +378,11 @@
     const bts = () => [...document.querySelectorAll('button, [role=button], a')].filter(b => /^Começar a laudar$/i.test((b.textContent || '').trim()) && vis(b) && !b.disabled);
     // "Sua lista" com exames (laudos eletivos, ex.: ECG 24 Horas): abre o primeiro da lista.
     const itensLista = [...document.querySelectorAll('body *')].filter(el => el.children.length <= 2 && /^#[A-Z0-9]{5,}\s*\|\s*\S/.test((el.textContent || '').trim()) && (el.textContent || '').trim().length < 120 && vis(el) && !el.closest('#tm-neomed-host'));
-    const item = itensLista.filter(el => !itensLista.some(o => o !== el && el.contains(o))).sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top)[0];
+    // só os da coluna "Sua lista" (à esquerda): os cards de "Exames aguardando laudo" (fila geral) não contam,
+    // clicar neles só marca a caixinha — aí o certo é "Começar a laudar"
+    const fila = [...document.querySelectorAll('body *')].find(el => el.children.length <= 3 && /^Exames aguardando laudo/i.test((el.textContent || '').trim()) && vis(el));
+    const limiteX = fila ? fila.getBoundingClientRect().left - 5 : Infinity;
+    const item = itensLista.filter(el => !itensLista.some(o => o !== el && el.contains(o)) && el.getBoundingClientRect().right <= limiteX).sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top)[0];
     if (item) { ev.preventDefault(); ev.stopPropagation(); item.click(); return; }
     const primeiro = bts()[0]; if (!primeiro) return;
     ev.preventDefault(); ev.stopPropagation();
@@ -390,6 +394,16 @@
       else if (Date.now() - ini > 3000) clearInterval(t);
     }, 120);
   }, true);
+  // ---------- Aviso da IA ao abrir o exame ("Atenção · Nossa IA identificou que este exame possui X% …"): aperta Ok ----------
+  setInterval(() => {
+    if (!/\/physician\/exams\/ecg/.test(location.pathname)) return;
+    try { if ((JSON.parse(localStorage.getItem('neomedMon1.cfg') || '{}').okIA ?? 1) === 0) return; } catch { }
+    const ok = [...document.querySelectorAll('button')].find(b => /^ok$/i.test((b.textContent || '').trim()) && b.getBoundingClientRect().width > 0);
+    if (!ok) return;
+    let box = ok; for (let i = 0; i < 6 && box.parentElement; i++) { box = box.parentElement; if (/Nossa IA identificou/i.test(box.textContent || '')) break; }
+    if (!/Nossa IA identificou/i.test(box.textContent || '') || (box.textContent || '').length > 600) return;
+    ok.click();
+  }, 250);
   // ---------- Sessão caiu: volta a entrar sozinho com o login que o Chrome já preenche ----------
   // O script não guarda usuário nem senha: só aperta "Entrar" se o Chrome já tiver preenchido os campos,
   // no máximo 3 vezes a cada 30 min, e depois volta para o painel de exames.
