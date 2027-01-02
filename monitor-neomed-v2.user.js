@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Monitor Neomed
 // @namespace    neomed-monitor
-// @version      2.36.2
+// @version      2.37.0
 // @updateURL    https://raw.githubusercontent.com/rhannieltheodorus-eng/scripts-plantao/main/monitor-neomed-v2.user.js
 // @downloadURL  https://raw.githubusercontent.com/rhannieltheodorus-eng/scripts-plantao/main/monitor-neomed-v2.user.js
 // @description  Avisa cada ECG novo na Neomed (inclusive no celular), reserva com um toque ou sozinho no modo Disponível, acompanha suas reservas e os laudados do dia.
@@ -414,6 +414,23 @@
     }, 120);
     })();
   }, true);
+  // ---------- Modo escuro: inverte as cores da página, mas desinverte o ECG (PDF, imagens, canvas, vídeo) ----------
+  // O ECG fica com as cores originais: fundo claro e traçado escuro, sem mudar contraste. Liga/desliga em "Mais".
+  (() => {
+    const aplicar = () => {
+      let st = document.getElementById('tm-escuro');
+      const on = localStorage.getItem('neomedMon2.escuro') !== '0';
+      if (!on) { if (st) st.remove(); return; }
+      if (st) return;
+      st = document.createElement('style'); st.id = 'tm-escuro';
+      st.textContent = 'html{filter:invert(1) hue-rotate(180deg)!important;background:#fff!important}'
+        + 'img,video,canvas,iframe,embed,object,picture,[style*="background-image"],[id^="tm-"]{filter:invert(1) hue-rotate(180deg)!important}'
+        + '[id^="tm-"] img,[id^="tm-"] canvas,[id^="tm-"] video{filter:none!important}';
+      (document.head || document.documentElement).append(st);
+    };
+    window.__tmEscuro = aplicar;
+    aplicar(); setInterval(aplicar, 2000);
+  })();
   // ---------- Celular: fecha o menu ☰ que fica aberto por cima do exame depois do "Começar a laudar" ----------
   setInterval(() => {
     const t = +localStorage.getItem('neomedMon2.fecharMenu') || 0;
@@ -3611,6 +3628,7 @@ button.disp-on{background:#6a1b9a!important;color:#fff!important;border-color:#6
         <button data-a="testar">Testar som</button>
         <button data-a="pip2">Janela flutuante</button>
         <button data-a="notif" class="largo">Ativar notificações</button>
+        <button data-a="escuro" class="largo">Modo escuro: liga/desliga</button>
       </div>
       <div class="grade">
         <label>Alarme a partir de (exames)</label><input type="number" min="0" data-c="lim">
@@ -3695,6 +3713,7 @@ button.disp-on{background:#6a1b9a!important;color:#fff!important;border-color:#6
     if (a === 'testar') { tocar('novo'); setTimeout(() => tocar('fila'), 1000); setTimeout(() => tocar('falha'), 2300); }
     if (a === 'agora') { S.sessao = null; S.apiFalhas = 0; if (apiPronta()) { S.ultimaCarga = 0; S.ultimaLista = 0; } else recarregar(); }
     if (a === 'pip' || a === 'pip2') pipWin ? pipWin.close() : abrirPip();
+    if (a === 'escuro') { localStorage.setItem('neomedMon2.escuro', localStorage.getItem('neomedMon2.escuro') === '0' ? '1' : '0'); window.__tmEscuro && window.__tmEscuro(); }
     if (a === 'notif' && 'Notification' in window) Notification.requestPermission().then(() => atualizarTela());
     if (a === 'min') { if (pipWin) { cfg.compacto = true; salvarCfg(); atualizarTela(); ajustarPip(); } else { cfg.min = !cfg.min; salvarCfg(); } }
     if (a === 'expandir' && !pipWin) { cfg.min = false; salvarCfg(); atualizarTela(); return; }
