@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Amostras TeleECG (passar sozinho)
 // @namespace    teleecg-amostras
-// @version      1.44.0
+// @version      1.45.0
 // @updateURL    https://raw.githubusercontent.com/rhannieltheodorus-eng/scripts-plantao/main/amostras-teleecg.user.js
 // @downloadURL  https://raw.githubusercontent.com/rhannieltheodorus-eng/scripts-plantao/main/amostras-teleecg.user.js
 // @description  Na página de laudo, mostra cada amostra (1, 2, 3, X...) por alguns segundos, uma após a outra, para você olhar todas sem clicar. Setas ← → (ou [ ]) trocam na hora. Não mexe no laudo.
@@ -25,7 +25,25 @@
     const falha = /confira|entre de novo|n[aã]o achei|3x/i.test(msg);
     try { window.postMessage({ __plantao: 'push', site: 'teleecg', titulo: falha ? '⚠️ TeleECG precisa de você' : 'TeleECG: recuperando sozinho', texto: msg, prioridade: falha ? 5 : 3, tags: [falha ? 'rotating_light' : 'arrows_counterclockwise'] }, location.origin); } catch { }
   };
-  const clicarEl = el => { const bt = el.closest('a,button,input,[onclick],.btn,[role=button]') || el; const r = bt.getBoundingClientRect(), o = { bubbles: true, cancelable: true, view: window, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2, button: 0 }; const alvo = document.elementFromPoint(o.clientX, o.clientY) || bt; for (const t of ['mouseover', 'mousedown', 'mouseup', 'click']) alvo.dispatchEvent(new MouseEvent(t, o)); if (alvo !== bt && !bt.contains(alvo)) bt.click(); };
+  let pausaAte = 0;
+  const emPausa = () => Date.now() < pausaAte;
+  document.addEventListener('mousedown', e => {
+    if (!e.isTrusted || !e.target.closest) return;
+    if (e.target.closest('#tm-amostras, #tm-botoes-grandes')) return;
+    const btn = e.target.closest('button,a,input,[onclick],.btn');
+    if (btn && /^(Finalizar|Salvar\s*\/\s*Pr[oó]ximo|NORMAL|Pr[oó]ximo exame)$/i.test((btn.value || btn.textContent || '').trim())) { pausaAte = 0; return; }
+    if (btn) for (let g = btn.parentElement, k = 0; g && k < 6; g = g.parentElement, k++) {   // botão rápido (grade do NORMAL)
+      const bs = g.querySelectorAll('button,a,input,[onclick],.btn'); if (bs.length > 60) break;
+      if ([...bs].some(x => /^NORMAL$/i.test((x.value || x.textContent || '').trim()))) { pausaAte = 0; return; }
+    }
+    // quadro Diagnóstico / árvore de diagnósticos (menus que abrem por cima): 20 s sem cliques do script
+    const quadro = e.target.closest('.ui-menu, .ui-tieredmenu, .ui-menu-list, [class*=menu], [class*=arvore], [class*=tree], ul, li') ||
+      [...document.querySelectorAll('*')].find(x => x.children.length < 40 && /^\s*Diagn[oó]stico\s*$/.test(x.firstChild && x.firstChild.nodeValue || '') && x.parentElement && x.parentElement.parentElement && x.parentElement.parentElement.contains(e.target));
+    if (quadro) pausaAte = Date.now() + 10000;
+  }, true);
+  document.addEventListener('keydown', e => { if (e.isTrusted && !digitandoCampo(e)) pausaAte = 0; }, true);
+  const digitandoCampo = e => /INPUT|TEXTAREA|SELECT/.test((e.target && e.target.tagName) || '') || (e.target && e.target.isContentEditable);
+  const clicarEl = el => { if (emPausa()) return; const bt = el.closest('a,button,input,[onclick],.btn,[role=button]') || el; const r = bt.getBoundingClientRect(), o = { bubbles: true, cancelable: true, view: window, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2, button: 0 }; const alvo = document.elementFromPoint(o.clientX, o.clientY) || bt; for (const t of ['mouseover', 'mousedown', 'mouseup', 'click']) alvo.dispatchEvent(new MouseEvent(t, o)); if (alvo !== bt && !bt.contains(alvo)) bt.click(); };
   const acharTexto = re => [...document.querySelectorAll('a,button,input,div,span,label,p')].find(x => re.test(String(x.value || x.textContent || '').trim()) && x.getClientRects().length && !x.closest('#tm-amostras'));
   // Página de erro "ViewExpiredException" (XML cru, sessão da tela expirou): volta para a Gestão, que abre de novo
   // (com a janela "Carregar chave" → Não → Iniciar laudo). No máximo 3 vezes em 10 min.
@@ -199,7 +217,7 @@
     return linhas.join('\n');
   }
   function mostrar(i) {
-    if (!lista.length) return;
+    if (!lista.length || emPausa()) return;
     atual = (i + lista.length) % lista.length;
     // Clica como um mouse de verdade, no ponto central do botão (alguns botões só reagem a mousedown/mouseup).
     const el0 = lista[atual], r = el0.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
@@ -278,6 +296,7 @@
   }
   // Clica como mouse de verdade no ponto que fica no meio do botão (o mesmo elemento que o seu clique acertaria).
   function clicarComoMouse(bt) {
+    if (emPausa()) return;
     const r = bt.getBoundingClientRect(), x = r.left + r.width * 0.75, y = r.top + r.height / 2;
     const alvo = document.elementFromPoint(x, y) || bt, o = { bubbles: true, cancelable: true, view: window, clientX: x, clientY: y, button: 0, buttons: 1 };
     for (const t of ['mouseover', 'mousedown', 'mouseup', 'click'])
