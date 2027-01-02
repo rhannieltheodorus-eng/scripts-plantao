@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Amostras TeleECG (passar sozinho)
 // @namespace    teleecg-amostras
-// @version      1.46.1
+// @version      1.46.2
 // @updateURL    https://raw.githubusercontent.com/rhannieltheodorus-eng/scripts-plantao/main/amostras-teleecg.user.js
 // @downloadURL  https://raw.githubusercontent.com/rhannieltheodorus-eng/scripts-plantao/main/amostras-teleecg.user.js
 // @description  Na página de laudo, mostra cada amostra (1, 2, 3, X...) por alguns segundos, uma após a outra, para você olhar todas sem clicar. Setas ← → (ou [ ]) trocam na hora. Não mexe no laudo.
@@ -320,7 +320,15 @@
       const a = achados[i]; if (!a) return;
       w.remove(); faixa('adicionando: ' + a[0].slice(0, 40) + '… (aguarde)', '#1565c0');
       const ok = await escolherDiag(a[0], a[1]);
-      faixa(ok ? '✓ ' + a[0].slice(0, 40) : 'não consegui adicionar, use o menu +', ok ? '#1f7a3f' : '#a33');
+      if (ok) { faixa('✓ ' + a[0].slice(0, 40), '#1f7a3f'); return; }
+      // não entrou: copia como o item é feito na página (só o menu, sem dados do paciente) para eu ajustar
+      const desc = [];
+      for (let e = a[1], k = 0; e && e !== document.body && k < 8; e = e.parentElement, k++) {
+        const at = [...e.attributes].map(x => x.name + '="' + String(x.value).slice(0, 160) + '"').join(' ');
+        desc.push('<' + e.tagName.toLowerCase() + ' ' + at + '> vis=' + (e.getClientRects().length > 0) + ' filhos=' + e.children.length);
+      }
+      const txtDiag = 'Amostras diag busca\nitem: ' + a[0] + '\n' + desc.join('\n');
+      navigator.clipboard.writeText(txtDiag).then(() => faixa('não entrou · diagnóstico copiado: cole no chat do Claude', '#a33'), () => faixa('não consegui adicionar, use o menu +', '#a33'));
     };
     inp.addEventListener('input', () => { sel = 0; desenhar(); });
     inp.addEventListener('keydown', e => {
