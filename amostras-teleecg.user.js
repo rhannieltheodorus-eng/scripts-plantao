@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Amostras TeleECG (passar sozinho)
 // @namespace    teleecg-amostras
-// @version      1.35.0
+// @version      1.36.0
 // @updateURL    https://raw.githubusercontent.com/rhannieltheodorus-eng/scripts-plantao/main/amostras-teleecg.user.js
 // @downloadURL  https://raw.githubusercontent.com/rhannieltheodorus-eng/scripts-plantao/main/amostras-teleecg.user.js
 // @description  Na página de laudo, mostra cada amostra (1, 2, 3, X...) por alguns segundos, uma após a outra, para você olhar todas sem clicar. Setas ← → (ou [ ]) trocam na hora. Não mexe no laudo.
@@ -119,10 +119,10 @@
     return;
   }
   setInterval(() => {
-    if (!/Erro interno no servidor/i.test(document.body.textContent || '')) return;
+    if (!/Erro interno no servidor|input_cod_exame|Falha ao carregar/i.test(document.body.textContent || '')) return;
     if (window.__tmErroInt) return; window.__tmErroInt = 1;
     const K_H = 'teleecgAmostras.erroIntHist', hist = JSON.parse(localStorage.getItem(K_H) || '[]').filter(t => Date.now() - t < 600000);
-    if (hist.length >= 3) { alarme('TeleECG: "Erro interno no servidor" 3x em 10 min, confira'); return; }
+    if (hist.length >= 3) { alarme('TeleECG: erro ao carregar o exame 3x em 10 min, confira'); return; }
     hist.push(Date.now()); localStorage.setItem(K_H, JSON.stringify(hist));
     sessionStorage.setItem('teleecgAmostras.relancar', String(Date.now()));
     setTimeout(() => { location.href = location.origin + '/teleecg/teleDiagnostico/GestaoEspecialista.xhtml'; }, 600);

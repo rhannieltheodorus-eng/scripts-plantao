@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Monitor Fila TeleECG 3.0
 // @namespace    teleecg-monitor
-// @version      3.9.8
+// @version      3.10.0
 // @updateURL    https://raw.githubusercontent.com/rhannieltheodorus-eng/scripts-plantao/main/monitor-teleecg-v3.user.js
 // @downloadURL  https://raw.githubusercontent.com/rhannieltheodorus-eng/scripts-plantao/main/monitor-teleecg-v3.user.js
 // @description  Monitora a "Fila de exames" (U/P/E) da Gestão Especialista, com alarme, notificações e janela flutuante permanente.
@@ -352,6 +352,7 @@ a.laudar{display:block;text-align:center;margin:0 0 6px;padding:9px 6px;border-r
 .total{text-align:center;font-size:17px;margin:2px 0 4px}
 .status{font-size:11px;color:#555;text-align:center;margin-bottom:6px}
 .botoes{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+@media (pointer: coarse){:host(:not([data-pip])) .box{width:200px;zoom:.85}:host(:not([data-pip])) .botoes,:host(:not([data-pip])) .status,:host(:not([data-pip])) .laud{display:none!important}}
 .botoes button{padding:6px 4px;border:1px solid #bbb;border-radius:6px;background:#eee;cursor:pointer;font-size:12px;font-weight:600}
 button.ligado{background:#1f7a3f;color:#fff;border-color:#1f7a3f}button.desligado{background:#b3261e;color:#fff;border-color:#b3261e}
 details{margin-top:6px;font-size:12px}summary{cursor:pointer;color:#444}
