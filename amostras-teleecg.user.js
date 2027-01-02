@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Amostras TeleECG (passar sozinho)
 // @namespace    teleecg-amostras
-// @version      1.42.0
+// @version      1.43.0
 // @updateURL    https://raw.githubusercontent.com/rhannieltheodorus-eng/scripts-plantao/main/amostras-teleecg.user.js
 // @downloadURL  https://raw.githubusercontent.com/rhannieltheodorus-eng/scripts-plantao/main/amostras-teleecg.user.js
 // @description  Na página de laudo, mostra cada amostra (1, 2, 3, X...) por alguns segundos, uma após a outra, para você olhar todas sem clicar. Setas ← → (ou [ ]) trocam na hora. Não mexe no laudo.
@@ -580,8 +580,9 @@
     fila.style.cssText = 'position:absolute;left:10px;right:10px;top:-30px;height:26px;border-radius:8px;background:rgba(20,20,20,.85);color:#fff;font:600 14px system-ui;display:flex;align-items:center;justify-content:center';
     bar.style.position = 'fixed'; bar.append(fila);
     const K_T = 'teleecgAmostras.topicoFila';
-    const mostrarFila = txt => { fila.textContent = txt; };
+    const mostrarFila = txt => { fila.textContent = txt; fila.style.pointerEvents = /^[\w-]{6,64}$/.test(localStorage.getItem(K_T) || '') ? 'none' : 'auto'; };
     fila.addEventListener('click', () => {
+      if (/^[\w-]{6,64}$/.test(localStorage.getItem(K_T) || '')) return;   // já ligada: esbarrar não abre nada (troca só por QR)
       const v = prompt('Cole o código da fila (no Mac: painel do Monitor Neomed › Configurações › "Copiar código da fila p/ o celular"):', localStorage.getItem(K_T) || '');
       if (v !== null) { localStorage.setItem(K_T, v.trim()); lerFila(); }
     });
