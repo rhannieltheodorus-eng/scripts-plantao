@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Amostras TeleECG (passar sozinho)
 // @namespace    teleecg-amostras
-// @version      1.41.0
+// @version      1.42.0
 // @updateURL    https://raw.githubusercontent.com/rhannieltheodorus-eng/scripts-plantao/main/amostras-teleecg.user.js
 // @downloadURL  https://raw.githubusercontent.com/rhannieltheodorus-eng/scripts-plantao/main/amostras-teleecg.user.js
 // @description  Na página de laudo, mostra cada amostra (1, 2, 3, X...) por alguns segundos, uma após a outra, para você olhar todas sem clicar. Setas ← → (ou [ ]) trocam na hora. Não mexe no laudo.
@@ -527,7 +527,7 @@
       const painelT = cands[0][0].closest('.painel-tracado, [class*=tracado], [id*=tracado]') || cands[0][0].parentElement;
       const figs = cands.filter(([e]) => painelT.contains(e));
       const ov = document.createElement('div'); ov.id = 'tm-ecg-inteiro';
-      ov.style.cssText = 'position:fixed;inset:0;z-index:2147483646;background:#fff;overflow:auto;-webkit-overflow-scrolling:touch';
+      ov.style.cssText = 'position:fixed;left:0;right:0;top:0;bottom:' + (bar.getBoundingClientRect().height + 36) + 'px;z-index:2147483645;background:#fff;overflow:auto;-webkit-overflow-scrolling:touch';
       const caixa = document.createElement('div'); caixa.style.cssText = 'position:relative;transform-origin:0 0';
       const base = painelT.getBoundingClientRect();
       let W = 0, H = 0;
@@ -542,25 +542,32 @@
       caixa.style.width = W + 'px'; caixa.style.height = H + 'px';
       let deitado = W > H && innerHeight > innerWidth;   // ECG largo no celular em pé: deita para ocupar a tela toda
       const ajustar = () => {
-        const vw = innerWidth, vh = innerHeight - 70;
+        const vw = innerWidth, vh = ov.clientHeight || (innerHeight - 120);
         if (deitado) { const k = Math.min(vh / W, vw / H); caixa.style.transform = 'translate(' + (H * k) + 'px,0) rotate(90deg) scale(' + k + ')'; }
         else { const k = Math.min(vw / W, vh / H); caixa.style.transform = 'scale(' + k + ')'; }
       };
       ajustar();
       const fechar = document.createElement('button'); fechar.textContent = '✕ fechar';
-      fechar.style.cssText = 'position:fixed;right:12px;bottom:12px;z-index:2147483647;padding:12px 18px;border:0;border-radius:10px;background:#333;color:#fff;font:700 16px system-ui';
+      fechar.style.cssText = 'position:fixed;right:10px;top:10px;opacity:.85;z-index:2147483647;padding:12px 18px;border:0;border-radius:10px;background:#333;color:#fff;font:700 16px system-ui';
       fechar.onclick = ev => { ev.stopPropagation(); ov.remove(); };
       const girar = document.createElement('button'); girar.textContent = '⟳ girar';
-      girar.style.cssText = 'position:fixed;left:12px;bottom:12px;z-index:2147483647;padding:12px 18px;border:0;border-radius:10px;background:#6a4a9c;color:#fff;font:700 16px system-ui';
+      girar.style.cssText = 'position:fixed;left:10px;top:10px;opacity:.85;z-index:2147483647;padding:12px 18px;border:0;border-radius:10px;background:#6a4a9c;color:#fff;font:700 16px system-ui';
       girar.onclick = ev => { ev.stopPropagation(); deitado = !deitado; ajustar(); };
-      ov.append(caixa, girar, fechar); document.body.append(ov);
+      ov.dataset.ex = numExame(); ov.append(caixa, girar, fechar); document.body.append(ov);
     };
     mk('ECG ⛶', '#6a4a9c', alternarEcg);
     mk('✕', '#555', () => { if (cascata) { cascata = null; faixa('cancelado', '#555'); } });
     bar.lastChild.style.flex = '0 0 64px';
     bar.children[2].style.flex = '0 0 88px';
     // ao abrir cada exame no celular: esconde os detalhes para o ECG aparecer inteiro (o botão ECG ⇄ mostra de novo)
-    let exameOcultado = '';
+    let exameOcultado = '', exameEcg = '';
+    setInterval(() => {
+      const ex = numExame(), ov = document.getElementById('tm-ecg-inteiro');
+      if (ov && ov.dataset.ex !== ex) ov.remove();
+      if (!ex || ex === exameEcg || localStorage.getItem('teleecgAmostras.ecgAuto') === '0') return;
+      if (!/todas vistas|n[aã]o encontrei/.test(box.textContent || '')) return;      // espera as amostras passarem
+      exameEcg = ex; if (!document.getElementById('tm-ecg-inteiro')) alternarEcg();
+    }, 400);
     setInterval(() => {
       if (localStorage.getItem('teleecgAmostras.ecgPrimeiro') === '0') return;
       const ex = numExame(); if (!ex || ex === exameOcultado) return;
