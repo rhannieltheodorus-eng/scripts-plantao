@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Amostras TeleECG (passar sozinho)
 // @namespace    teleecg-amostras
-// @version      1.38.0
+// @version      1.39.0
 // @updateURL    https://raw.githubusercontent.com/rhannieltheodorus-eng/scripts-plantao/main/amostras-teleecg.user.js
 // @downloadURL  https://raw.githubusercontent.com/rhannieltheodorus-eng/scripts-plantao/main/amostras-teleecg.user.js
 // @description  Na página de laudo, mostra cada amostra (1, 2, 3, X...) por alguns segundos, uma após a outra, para você olhar todas sem clicar. Setas ← → (ou [ ]) trocam na hora. Não mexe no laudo.
@@ -391,8 +391,13 @@
     if (!el || el.closest('#tm-amostras, #tm-botoes-grandes')) return;
     const rot = rotulo(el);
     // NORMAL ou qualquer botão rápido do mesmo grupo (AIRV, SAE, BRE, APRV…)
-    const grupo = el.parentElement && el.parentElement.closest('div,td,tr,table,ul');
-    const rapido = /^NORMAL$/i.test(rot) || (rot.length <= 14 && grupo && [...grupo.querySelectorAll('button,a,input,[onclick],.btn')].some(x => x !== el && /^NORMAL$/i.test(rotulo(x))));
+    // sobe até 6 níveis procurando o bloco que também tem o botão NORMAL (a grade dos botões rápidos)
+    let rapido = /^NORMAL$/i.test(rot);
+    if (!rapido && rot.length <= 16) for (let g = el.parentElement, k = 0; g && k < 6 && !rapido; g = g.parentElement, k++) {
+      const bs = [...g.querySelectorAll('button,a,input[type=button],input[type=submit],[onclick],.btn')];
+      if (bs.length > 60) break;
+      rapido = bs.some(x => x !== el && /^NORMAL$/i.test(rotulo(x)));
+    }
     if (!rapido) return;
     const eNormal = /^NORMAL$/i.test(rot);
     if (!semDiag()) return;                       // já havia outro diagnóstico: você finaliza (F)
