@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Monitor Neomed
 // @namespace    neomed-monitor
-// @version      2.35.0
+// @version      2.36.0
 // @updateURL    https://raw.githubusercontent.com/rhannieltheodorus-eng/scripts-plantao/main/monitor-neomed-v2.user.js
 // @downloadURL  https://raw.githubusercontent.com/rhannieltheodorus-eng/scripts-plantao/main/monitor-neomed-v2.user.js
 // @description  Avisa cada ECG novo na Neomed (inclusive no celular), reserva com um toque ou sozinho no modo Disponível, acompanha suas reservas e os laudados do dia.
@@ -375,7 +375,7 @@
     if (a && (/^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test(a.tagName) || a.isContentEditable)) return;
     try { if ((JSON.parse(localStorage.getItem('neomedMon1.cfg') || '{}').enterComecar ?? 1) === 0) return; } catch { }
     const vis = el => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
-    const bts = () => [...document.querySelectorAll('button, [role=button], a')].filter(b => /^Começar a laudar$/i.test((b.textContent || '').trim()) && vis(b) && !b.disabled);
+    const bts = () => [...document.querySelectorAll('button, [role=button], a')].filter(b => !b.closest('[id^="tm-"]') && /^Começar a laudar$/i.test((b.textContent || '').trim()) && vis(b) && !b.disabled);
     // "Sua lista" com exames (laudos eletivos, ex.: ECG 24 Horas): abre o primeiro da lista.
     const itensLista = [...document.querySelectorAll('body *')].filter(el => el.children.length <= 2 && /^#[A-Z0-9]{5,}\s*\|\s*\S/.test((el.textContent || '').trim()) && (el.textContent || '').trim().length < 120 && vis(el) && !el.closest('#tm-neomed-host'));
     // só os da coluna "Sua lista" (à esquerda): os cards de "Exames aguardando laudo" (fila geral) não contam,
@@ -384,15 +384,26 @@
     const limiteX = fila ? fila.getBoundingClientRect().left - 5 : Infinity;
     const item = itensLista.filter(el => !itensLista.some(o => o !== el && el.contains(o)) && el.getBoundingClientRect().right <= limiteX).sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top)[0];
     if (item) { ev.preventDefault(); ev.stopPropagation(); item.click(); return; }
-    const primeiro = bts()[0]; if (!primeiro) return;
     ev.preventDefault(); ev.stopPropagation();
-    primeiro.click();
+    (async () => {
+      let primeiro = bts()[0];
+      if (!primeiro) {   // celular: o "Começar a laudar" fica dentro do menu ☰ do topo: abre o menu primeiro
+        const menu = [...document.querySelectorAll('button, [role=button], a, div, span')].find(x => {
+          const r = x.getBoundingClientRect();
+          return r.width >= 16 && r.width <= 64 && r.height >= 16 && r.height <= 64 && r.top < 110 && r.left > innerWidth * 0.7 && x.querySelector('svg, i, span, div') && !(x.textContent || '').trim() && !x.closest('[id^="tm-"]');
+        });
+        if (menu) menu.click();
+        for (let i = 0; i < 15 && !(primeiro = bts()[0]); i++) await new Promise(r => setTimeout(r, 150));
+      }
+      if (!primeiro) return;
+      primeiro.click();
     // a janela "Tipos de exame" tem o seu próprio "Começar a laudar": aperta esse também
     const ini = Date.now(), t = setInterval(() => {
       const outro = bts().find(b => b !== primeiro);
       if (outro) { clearInterval(t); outro.click(); }
       else if (Date.now() - ini > 3000) clearInterval(t);
     }, 120);
+    })();
   }, true);
   // ---------- Aviso da IA ao abrir o exame ("Atenção · Nossa IA identificou que este exame possui X% …"): aperta Ok ----------
   setInterval(() => {
@@ -455,7 +466,17 @@
       mk('ENVIAR', '#1565c0', () => tecla({ key: 'Enter', code: 'Enter', metaKey: true }));
       mk('✕', '#555', () => tecla({ key: 'Escape', code: 'Escape' }), true);
       document.body.append(bar);
-      setInterval(() => { const on = /\/physician\/exams\/(?!panel)/.test(location.pathname); bar.style.display = on ? 'flex' : 'none'; document.body.style.paddingBottom = on ? '96px' : ''; }, 500);
+      // no painel: um botão só, que faz ☰ → Começar a laudar → Começar a laudar (o mesmo que o Enter no Mac)
+      const barP = document.createElement('div'); barP.id = 'tm-botao-comecar-neo'; barP.style.cssText = bar.style.cssText;
+      const bc = document.createElement('button'); bc.type = 'button'; bc.textContent = 'COMEÇAR A LAUDAR';
+      bc.style.cssText = 'flex:1;min-height:64px;font:700 20px system-ui,-apple-system,sans-serif;color:#fff;background:#c2185b;border:0;border-radius:14px';
+      bc.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); tecla({ key: 'Enter', code: 'Enter' }); });
+      barP.append(bc); document.body.append(barP);
+      setInterval(() => {
+        const on = /\/physician\/exams\/(?!panel)/.test(location.pathname), painel = /\/physician\/exams\/panel/.test(location.pathname);
+        bar.style.display = on ? 'flex' : 'none'; barP.style.display = painel ? 'flex' : 'none';
+        document.body.style.paddingBottom = (on || painel) ? '96px' : '';
+      }, 500);
     };
     montar();
   })();
