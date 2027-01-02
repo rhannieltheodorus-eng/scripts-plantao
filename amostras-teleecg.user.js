@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Amostras TeleECG (passar sozinho)
 // @namespace    teleecg-amostras
-// @version      1.46.2
+// @version      1.46.4
 // @updateURL    https://raw.githubusercontent.com/rhannieltheodorus-eng/scripts-plantao/main/amostras-teleecg.user.js
 // @downloadURL  https://raw.githubusercontent.com/rhannieltheodorus-eng/scripts-plantao/main/amostras-teleecg.user.js
 // @description  Na página de laudo, mostra cada amostra (1, 2, 3, X...) por alguns segundos, uma após a outra, para você olhar todas sem clicar. Setas ← → (ou [ ]) trocam na hora. Não mexe no laudo.
@@ -281,19 +281,37 @@
     return [...vistos.entries()];
   };
   const norm = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  // conta o diagnóstico só no laudo: ignora o menu escondido do TeleECG e os avisos do próprio script
+  function conta(texto) {
+    let n = 0; const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    for (let t; (t = w.nextNode()); ) {
+      const p = t.parentElement; if (!p || p.closest('[id^="tm-"], .dropdown-menu, script, style')) continue;
+      n += t.nodeValue.split(texto).length - 1;
+    }
+    return n;
+  }
   async function escolherDiag(texto, el) {
-    const antes = txt().split(texto).length;
+    const antes = conta(texto);
     const alvo = el.closest('a, li, [onclick]') || el;
     const clicarTudo = x => { for (const t of ['mouseover', 'mousedown', 'mouseup', 'click']) x.dispatchEvent(new MouseEvent(t, { bubbles: true, cancelable: true, view: window })); };
-    const entrou = async ms => { for (const ini = Date.now(); Date.now() - ini < ms; ) { await new Promise(r => setTimeout(r, 200)); if (txt().split(texto).length > antes) return true; } return false; };
-    clicarTudo(alvo);
-    if (await entrou(5000)) return true;          // o TeleECG é lento: espera até 5 s antes de concluir que não entrou
-    // não entrou: abre o "+" do quadro Diagnóstico e tenta de novo
-    const mais = [...document.querySelectorAll('a,button,i,span,[onclick]')].find(x => x.getClientRects().length && /plus|adicionar|add/i.test((x.className && x.className.baseVal !== undefined ? x.className.baseVal : x.className) + ' ' + (x.title || '')) && /Diagn/i.test((x.closest('table,div') || document.body).textContent.slice(0, 400)));
-    if (mais) { clicarTudo(mais); await new Promise(r => setTimeout(r, 500)); }
-    if (txt().split(texto).length > antes) return true;   // entrou enquanto abria o menu: não clica de novo (daria "erro ao inserir")
-    clicarTudo(alvo);
-    return await entrou(5000);
+    const entrou = async ms => { for (const ini = Date.now(); Date.now() - ini < ms; ) { await new Promise(r => setTimeout(r, 200)); if (conta(texto) > antes) return true; } return false; };
+    // TeleECG: <li class="frase-ecg-menu-item" data-frase-cod=…><a class="frase_item_link">, dentro de dropdowns do Bootstrap
+    // (escondidos). O clique é tratado pelo jQuery da página: tenta, um de cada vez, até o diagnóstico entrar.
+    const li = el.closest('li.frase-ecg-menu-item') || el.closest('li');
+    const a = (li && li.querySelector('a.frase_item_link')) || el.closest('a') || alvo;
+    const $ = window.jQuery || window.$;
+    const tentativas = [
+      () => { a.click(); },
+      () => { if ($) $(a).trigger('click'); },
+      () => { if ($ && li) $(li).trigger('click'); },
+      () => { if (li) { for (let p = li.parentElement; p && p !== document.body; p = p.parentElement) if (p.matches('li.dropdown, li.dropdown-submenu, .dropdown, .btn-group')) p.classList.add('open'); } clicarTudo(a); },
+    ];
+    for (const t of tentativas) {
+      if (conta(texto) > antes) return true;
+      try { t(); } catch { }
+      if (await entrou(4000)) return true;     // espera o TeleECG (lento) antes de tentar o próximo jeito
+    }
+    return false;
   }
   function abrirBusca() {
     const velho = document.getElementById('tm-busca-diag'); if (velho) { velho.remove(); return; }
