@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Monitor Neomed
 // @namespace    neomed-monitor
-// @version      2.30.0
+// @version      2.31.0
 // @updateURL    https://raw.githubusercontent.com/rhannieltheodorus-eng/scripts-plantao/main/monitor-neomed-v2.user.js
 // @downloadURL  https://raw.githubusercontent.com/rhannieltheodorus-eng/scripts-plantao/main/monitor-neomed-v2.user.js
 // @description  Avisa cada ECG novo na Neomed (inclusive no celular), reserva com um toque ou sozinho no modo Disponível, acompanha suas reservas e os laudados do dia.
@@ -3577,7 +3577,7 @@ button.disp-on{background:#6a1b9a!important;color:#fff!important;border-color:#6
       <div class="qr" data-v="qr" hidden></div>
       <div class="dica" style="margin-top:8px"><b>📱 Widget do iPhone</b> (app gratuito Scriptable): resumo dos dois plantões na tela inicial e na tela bloqueada.</div>
       <div class="dica" data-v="widst"></div>
-      <div class="botoes" style="margin-top:6px"><button data-a="widliga" class="largo"></button><button data-a="widcopiar">Copiar script</button><button data-a="widbaixar">Baixar arquivo</button><button data-a="widtopico" class="largo">Copiar código da fila p/ o celular (Safari)</button></div>
+      <div class="botoes" style="margin-top:6px"><button data-a="widliga" class="largo"></button><button data-a="widcopiar">Copiar script</button><button data-a="widbaixar">Baixar arquivo</button><button data-a="widtopico" class="largo">QR da fila p/ o celular (TeleECG)</button></div>
     </details>
   </div>
 </div>
@@ -3664,9 +3664,16 @@ button.disp-on{background:#6a1b9a!important;color:#fff!important;border-color:#6
         if (S.ntfy.widget) S.ntfy.widget.ativo = ligar;
         S.ultimaAcao = ligar ? '📱 Widget ligado: o Mac envia o resumo para o iPhone.' : '📱 Widget desligado: o Mac parou de enviar o resumo.';
         const sc = scriptWidget(te);
-        if (a === 'widtopico') {
-          const bt = $('[data-a=widtopico]');
-          navigator.clipboard.writeText(te).then(() => { bt.textContent = 'Copiado ✓ (cole no celular)'; setTimeout(() => bt.textContent = 'Copiar código da fila p/ o celular (Safari)', 3000); S.ultimaAcao = '📱 Código copiado. No celular, toque em "Fila" na barra do laudo e cole.'; }, () => { prompt('Copie este código:', te); });
+        if (a === 'widtopico') {   // QR: a câmera do iPhone abre o TeleECG no Safari já com a fila ligada
+          const box = $('[data-v=qr]');
+          const q = qrcode(0, 'M'); q.addData('https://telessaude.hc.ufmg.br/teleecg/teleDiagnostico/GestaoEspecialista.xhtml#tmfila=' + te); q.make();
+          const n = q.getModuleCount(), NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg'), pa = document.createElementNS(NS, 'path');
+          let d = ''; for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) d += 'M' + c + ' ' + r + 'h1v1h-1z';
+          svg.setAttribute('viewBox', '0 0 ' + n + ' ' + n); svg.setAttribute('width', '190'); svg.setAttribute('height', '190'); svg.setAttribute('shape-rendering', 'crispEdges');
+          pa.setAttribute('d', d); pa.setAttribute('fill', '#000'); svg.append(pa);
+          const leg = document.createElement('div'); leg.textContent = 'iPhone: aponte a Câmera e toque no link (abre no Safari). Pronto: a faixa da fila aparece no laudo.';
+          box.textContent = ''; box.append(svg, leg); box.hidden = false;
+          S.ultimaAcao = '📱 QR da fila na tela: aponte a câmera do iPhone.';
           atualizarTela(); return;
         }
         if (a === 'widcopiar') {

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Amostras TeleECG (passar sozinho)
 // @namespace    teleecg-amostras
-// @version      1.36.0
+// @version      1.37.0
 // @updateURL    https://raw.githubusercontent.com/rhannieltheodorus-eng/scripts-plantao/main/amostras-teleecg.user.js
 // @downloadURL  https://raw.githubusercontent.com/rhannieltheodorus-eng/scripts-plantao/main/amostras-teleecg.user.js
 // @description  Na página de laudo, mostra cada amostra (1, 2, 3, X...) por alguns segundos, uma após a outra, para você olhar todas sem clicar. Setas ← → (ou [ ]) trocam na hora. Não mexe no laudo.
@@ -15,6 +15,7 @@
 (function () {
   'use strict';
   const K_ENTER = 'teleecgAmostras.enterEm';
+  { const mm = location.hash.match(/tmfila=([\w-]{6,64})/); if (mm) { localStorage.setItem('teleecgAmostras.topicoFila', mm[1]); history.replaceState(null, '', location.pathname + location.search); } }
   const K_RELOGIN = 'teleecgAmostras.relogin';           // hora em que o script pediu "Sair → entrar de novo"
   const reloginRecente = () => Date.now() - (+localStorage.getItem(K_RELOGIN) || 0) < 180000;
   // avisa o Monitor TeleECG (outra aba), que toca o alarme e mostra a notificação
@@ -498,8 +499,21 @@
     const mk = (txt, cor, fn) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = txt; b.style.cssText = 'flex:1;min-height:64px;font:700 22px system-ui;color:#fff !important;background:' + cor + ' !important;border:0;border-radius:12px;touch-action:manipulation'; b.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); fn(); }); bar.append(b); };
     mk('NORMAL', '#1f7a3f', () => { if (semExameVisivel()) return faixa('sem exame aberto', '#555'); laudoNormal(); });
     mk('FINALIZAR', '#1565c0', () => { if (semExameVisivel()) return faixa('sem exame aberto', '#555'); const sp = acharBotao(/^Salvar\s*\/\s*Pr[oó]ximo$/i); if (sp && !cascata) { clicarComoMouse(sp); return; } finalizarAtalho(); });
+    const detalhes = () => [...document.querySelectorAll('a,button,span,div,i')].filter(e => /^(Exibir|Ocultar) detalhes do exame$/i.test((e.textContent || '').trim()) && !e.closest('#tm-botoes-grandes'))[0];
+    const alternarEcg = () => { const d = detalhes(); if (!d) return faixa('não achei o botão de detalhes', '#555'); clicarComoMouse(d.closest('a,button,[onclick],.btn,[role=button]') || d); };
+    mk('ECG ⇄', '#6a4a9c', alternarEcg);
     mk('✕', '#555', () => { if (cascata) { cascata = null; faixa('cancelado', '#555'); } });
     bar.lastChild.style.flex = '0 0 64px';
+    bar.children[2].style.flex = '0 0 88px';
+    // ao abrir cada exame no celular: esconde os detalhes para o ECG aparecer inteiro (o botão ECG ⇄ mostra de novo)
+    let exameOcultado = '';
+    setInterval(() => {
+      if (localStorage.getItem('teleecgAmostras.ecgPrimeiro') === '0') return;
+      const ex = numExame(); if (!ex || ex === exameOcultado) return;
+      const d = detalhes(); if (!d) return;
+      exameOcultado = ex;
+      if (/^Ocultar/i.test((d.textContent || '').trim())) clicarComoMouse(d.closest('a,button,[onclick],.btn,[role=button]') || d);
+    }, 500);
     // Fila vinda do Mac (o mesmo resumo do widget, pelo ntfy): aparece acima dos botões
     const fila = document.createElement('div');
     fila.style.cssText = 'position:absolute;left:10px;right:10px;top:-30px;height:26px;border-radius:8px;background:rgba(20,20,20,.85);color:#fff;font:600 14px system-ui;display:flex;align-items:center;justify-content:center';
