@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Monitor Neomed
 // @namespace    neomed-monitor
-// @version      2.36.1
+// @version      2.36.2
 // @updateURL    https://raw.githubusercontent.com/rhannieltheodorus-eng/scripts-plantao/main/monitor-neomed-v2.user.js
 // @downloadURL  https://raw.githubusercontent.com/rhannieltheodorus-eng/scripts-plantao/main/monitor-neomed-v2.user.js
 // @description  Avisa cada ECG novo na Neomed (inclusive no celular), reserva com um toque ou sozinho no modo Disponível, acompanha suas reservas e os laudados do dia.
@@ -393,7 +393,7 @@
         });
       if (!primeiro) {   // celular: o "Começar a laudar" fica dentro do menu ☰ do topo: abre o menu primeiro
         const menu = acharMenu();
-        if (menu) { menu.click(); abriuMenu = true; }
+        if (menu) { menu.click(); abriuMenu = true; localStorage.setItem('neomedMon2.fecharMenu', String(Date.now())); }
         for (let i = 0; i < 15 && !(primeiro = bts()[0]); i++) await new Promise(r => setTimeout(r, 150));
       }
       if (!primeiro) return;
@@ -414,6 +414,24 @@
     }, 120);
     })();
   }, true);
+  // ---------- Celular: fecha o menu ☰ que fica aberto por cima do exame depois do "Começar a laudar" ----------
+  setInterval(() => {
+    const t = +localStorage.getItem('neomedMon2.fecharMenu') || 0;
+    if (!t || Date.now() - t > 20000 || !/\/physician\/exams\/(?!panel)/.test(location.pathname)) return;
+    const vis = x => { const r = x.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
+    const parar = [...document.querySelectorAll('button, [role=button], a')].find(x => /^Parar de laudar/i.test((x.textContent || '').trim()) && vis(x) && !x.closest('[id^="tm-"]'));
+    if (!parar) return;
+    // o ✕ do topo: o elemento clicável mais à direita na faixa de cima, sem texto
+    const cands = [...document.querySelectorAll('button, [role=button], a, svg, div, span, i')].filter(x => {
+      const r = x.getBoundingClientRect();
+      return r.width >= 10 && r.width <= 70 && r.height >= 10 && r.height <= 70 && r.top < 120 && r.left > innerWidth * 0.65 && !(x.textContent || '').trim() && !x.closest('[id^="tm-"]');
+    }).sort((a, b) => b.getBoundingClientRect().right - a.getBoundingClientRect().right);
+    const x = cands.find(c => c.closest('button, [role=button], a')) || cands[0];
+    if (!x) return;
+    const alvo = x.closest('button, [role=button], a') || x;
+    for (const ev of ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click']) alvo.dispatchEvent(new (ev.startsWith('pointer') ? PointerEvent : MouseEvent)(ev, { bubbles: true, cancelable: true, view: window }));
+    localStorage.setItem('neomedMon2.fecharMenu', String(Date.now() - 17000));   // mais uma chance em 3 s, se não fechou
+  }, 400);
   // ---------- Aviso da IA ao abrir o exame ("Atenção · Nossa IA identificou que este exame possui X% …"): aperta Ok ----------
   setInterval(() => {
     if (!/\/physician\/exams\/ecg/.test(location.pathname)) return;
