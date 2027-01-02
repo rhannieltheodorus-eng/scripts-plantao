@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Amostras TeleECG (passar sozinho)
 // @namespace    teleecg-amostras
-// @version      1.43.0
+// @version      1.44.0
 // @updateURL    https://raw.githubusercontent.com/rhannieltheodorus-eng/scripts-plantao/main/amostras-teleecg.user.js
 // @downloadURL  https://raw.githubusercontent.com/rhannieltheodorus-eng/scripts-plantao/main/amostras-teleecg.user.js
 // @description  Na página de laudo, mostra cada amostra (1, 2, 3, X...) por alguns segundos, uma após a outra, para você olhar todas sem clicar. Setas ← → (ou [ ]) trocam na hora. Não mexe no laudo.
@@ -85,19 +85,34 @@
         if (/^\s*Iniciar laudo\s*$/i.test(el.textContent || '')) { sessionStorage.setItem(K_ENTER, String(Date.now())); return; }
     }, true);
     // depois de entrar de novo: janela "Carregar chave" → "Não" (como você faz), e segue para Iniciar laudo
-    if (reloginRecente()) {
+    // também quando você acabou de entrar (veio do login) ou clicou em "Iniciar plantão" com o mouse
+    let fluxoRodando = false;
+    document.addEventListener('click', e => {
+      if (!e.isTrusted || fluxoRodando) return;
+      for (let el = e.target, i = 0; el && el !== document.body && i < 6; el = el.parentElement, i++)
+        if (/^\s*Iniciar plant[aã]o\s*$/i.test(el.textContent || '')) { localStorage.setItem(K_RELOGIN, String(Date.now())); fluxoRelogin(true); return; }
+    }, true);
+    if (reloginRecente() || /login\.xhtml/i.test(document.referrer)) { fluxoRelogin(false); return; }
+    function fluxoRelogin(jaCliquei) {
+      if (fluxoRodando) return; fluxoRodando = true;
       (async () => {
-        for (const ini = Date.now(); Date.now() - ini < 8000; ) {
+        let cliqueiPlantao = jaCliquei;
+        for (const ini = Date.now(); Date.now() - ini < 20000; ) {
           await new Promise(r => setTimeout(r, 300));
-          if (!acharTexto(/^Carregar chave/i)) continue;
-          const nao = acharTexto(/^N[aã]o(\s+\S+){0,2}$/i); if (nao) { clicarEl(nao); await new Promise(r => setTimeout(r, 800)); break; }
+          if (acharTexto(/^Carregar chave/i)) {
+            const nao = acharTexto(/^N[aã]o(\s+\S+){0,2}$/i); if (nao) { clicarEl(nao); await new Promise(r => setTimeout(r, 800)); break; }
+            continue;
+          }
+          // plantão não iniciado ("Inicie novo plantão"): clica em "Iniciar plantão" (você só fecha o aviso OK)
+          const ip = !cliqueiPlantao && [...document.querySelectorAll('a,button,div,span,label,p')].find(x => /^\s*Iniciar plant[aã]o\s*$/i.test(x.textContent || '') && x.getClientRects().length);
+          if (ip) { cliqueiPlantao = true; clicarEl(ip.closest('a,button,[onclick]') || ip); continue; }
+          if (Date.now() - ini > 6000 && !acharTexto(/^Iniciar plant[aã]o$/i)) break;   // sem chave e plantão já iniciado
         }
         if (window.name === 'teleecg-monitor-v3') return;   // aba do Monitor: só fecha a chave, não inicia laudo aqui
         localStorage.removeItem(K_RELOGIN);
         sessionStorage.setItem('teleecgAmostras.relancar', String(Date.now()));
         location.href = location.origin + '/teleecg/teleDiagnostico/GestaoEspecialista.xhtml';
       })();
-      return;
     }
     // voltou por causa de "Plantão inválido": inicia o laudo de novo sozinho
     const rel = +sessionStorage.getItem('teleecgAmostras.relancar') || 0;
