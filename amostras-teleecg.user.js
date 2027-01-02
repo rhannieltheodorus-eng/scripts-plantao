@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Amostras TeleECG (passar sozinho)
 // @namespace    teleecg-amostras
-// @version      1.46.4
+// @version      1.47.0
 // @updateURL    https://raw.githubusercontent.com/rhannieltheodorus-eng/scripts-plantao/main/amostras-teleecg.user.js
 // @downloadURL  https://raw.githubusercontent.com/rhannieltheodorus-eng/scripts-plantao/main/amostras-teleecg.user.js
 // @description  Na página de laudo, mostra cada amostra (1, 2, 3, X...) por alguns segundos, uma após a outra, para você olhar todas sem clicar. Setas ← → (ou [ ]) trocam na hora. Não mexe no laudo.
@@ -13,6 +13,18 @@
 // @noframes
 // ==/UserScript==
 (function () {
+  // ---------- Modo escuro: inverte a página e desinverte o ECG (traçado, imagens, canvas, PDF) ----------
+  function escuro() {
+    let st = document.getElementById('tm-escuro-tele');
+    if (localStorage.getItem('teleecgAmostras.escuro') === '0') { if (st) st.remove(); return; }
+    if (st) return;
+    st = document.createElement('style'); st.id = 'tm-escuro-tele';
+    st.textContent = 'html{filter:invert(1) hue-rotate(180deg)!important;background:#fff!important}'
+      + '.painel-tracado,img,video,canvas,iframe,embed,object,[id^="tm-"]{filter:invert(1) hue-rotate(180deg)!important}'
+      + '.painel-tracado img,.painel-tracado canvas,.painel-tracado iframe,.painel-tracado embed,.painel-tracado object,[id^="tm-"] img,[id^="tm-"] canvas,[id^="tm-"] [id^="tm-"]{filter:none!important}';
+    (document.head || document.documentElement).append(st);
+  }
+  escuro(); setInterval(escuro, 2000);
   'use strict';
   const K_ENTER = 'teleecgAmostras.enterEm';
   { const mm = location.hash.match(/tmfila=([\w-]{6,64})/); if (mm) { localStorage.setItem('teleecgAmostras.topicoFila', mm[1]); history.replaceState(null, '', location.pathname + location.search); } }
@@ -250,7 +262,8 @@
     const b = (r, f, t) => { const x = document.createElement('button'); x.textContent = r; x.title = t; x.style.cssText = 'cursor:pointer;border:0;border-radius:4px;padding:2px 7px;margin-left:4px;background:#f2f2f2 !important;color:#111 !important;font:bold 12px/1.3 system-ui,sans-serif !important;text-shadow:none !important;min-width:20px'; x.onclick = f; return x; };
     box.append(tx,
       b('↻', iniciar, 'Passar todas de novo'),
-      b('🔍 diag', abrirBusca, 'Buscar diagnóstico (tecla /) — para quando o menu + fecha sozinho'));
+      b('🔍 diag', abrirBusca, 'Buscar diagnóstico (tecla /) — para quando o menu + fecha sozinho'),
+      b('🌙', () => { localStorage.setItem('teleecgAmostras.escuro', localStorage.getItem('teleecgAmostras.escuro') === '0' ? '1' : '0'); escuro(); }, 'Modo escuro: liga/desliga (o ECG não muda)'));
     if (estadoEsp) {
       const e = b('🔁 ' + (esperarLigado ? 'Próximo exame: ' + estadoEsp : 'Apertar "Próximo exame" sozinho: desligado'), () => { esperarLigado = !esperarLigado; localStorage.setItem(K_ESP, esperarLigado ? '1' : '0'); ultimaAtividade = Date.now(); estadoEsp = esperarLigado ? 'tentando a cada ' + intEsp + ' s (0x)' : 'desligado'; painel(); }, 'Clique para ligar/desligar');
       if (esperarLigado) box.append(
