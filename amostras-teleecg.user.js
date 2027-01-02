@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Amostras TeleECG (passar sozinho)
 // @namespace    teleecg-amostras
-// @version      1.33.0
+// @version      1.34.0
 // @updateURL    https://raw.githubusercontent.com/rhannieltheodorus-eng/scripts-plantao/main/amostras-teleecg.user.js
 // @downloadURL  https://raw.githubusercontent.com/rhannieltheodorus-eng/scripts-plantao/main/amostras-teleecg.user.js
 // @description  Na página de laudo, mostra cada amostra (1, 2, 3, X...) por alguns segundos, uma após a outra, para você olhar todas sem clicar. Setas ← → (ou [ ]) trocam na hora. Não mexe no laudo.
@@ -40,17 +40,22 @@
   }
   // Tela de login: só depois que o script pediu para sair. Aperta "Acesso MG" quando o Chrome já preencheu usuário e senha.
   if (/\/login\.xhtml/.test(location.pathname)) {
-    if (!reloginRecente()) return;
+    const doScript = reloginRecente();
+    let digitouEm = 0; document.addEventListener('keydown', () => { digitouEm = Date.now(); }, true);
     (async () => {
-      for (const ini = Date.now(); Date.now() - ini < 20000; ) {
+      for (const ini = Date.now(); Date.now() - ini < (doScript ? 20000 : 600000); ) {
         await new Promise(r => setTimeout(r, 500));
         const campos = [...document.querySelectorAll('input')].filter(i => /text|email|password/i.test(i.type) && i.getClientRects().length);
         const senha = campos.find(i => i.type === 'password'), user = campos.find(i => i.type !== 'password');
         let preenchido = senha && user && senha.value && user.value;
         try { preenchido = preenchido || (senha && senha.matches(':-webkit-autofill') && user.matches(':-webkit-autofill')); } catch { }
         const bt = acharTexto(/^Acesso MG$/i);
-        if (preenchido && bt) { clicarEl(bt); return; }
+        if (preenchido && bt && Date.now() - digitouEm > 1500) {   // senha preenchida (Chrome/Safari) e você parou de digitar
+          localStorage.setItem(K_RELOGIN, String(Date.now()));       // na Gestão: fecha a "Carregar chave" e inicia o laudo
+          clicarEl(bt); return;
+        }
       }
+      if (!doScript) return;
       localStorage.removeItem(K_RELOGIN);
       alarme('TeleECG deslogou e o Chrome não preencheu a senha: entre de novo');
     })();
@@ -89,7 +94,7 @@
         if (window.name === 'teleecg-monitor-v3') return;   // aba do Monitor: só fecha a chave, não inicia laudo aqui
         localStorage.removeItem(K_RELOGIN);
         sessionStorage.setItem('teleecgAmostras.relancar', String(Date.now()));
-        location.reload();
+        location.href = location.origin + '/teleecg/teleDiagnostico/GestaoEspecialista.xhtml';
       })();
       return;
     }
@@ -113,6 +118,15 @@
     }
     return;
   }
+  setInterval(() => {
+    if (!/Erro interno no servidor/i.test(document.body.textContent || '')) return;
+    if (window.__tmErroInt) return; window.__tmErroInt = 1;
+    const K_H = 'teleecgAmostras.erroIntHist', hist = JSON.parse(localStorage.getItem(K_H) || '[]').filter(t => Date.now() - t < 600000);
+    if (hist.length >= 3) { alarme('TeleECG: "Erro interno no servidor" 3x em 10 min, confira'); return; }
+    hist.push(Date.now()); localStorage.setItem(K_H, JSON.stringify(hist));
+    sessionStorage.setItem('teleecgAmostras.relancar', String(Date.now()));
+    setTimeout(() => { location.href = location.origin + '/teleecg/teleDiagnostico/GestaoEspecialista.xhtml'; }, 600);
+  }, 700);
   const K = 'teleecgAmostras.seg';
   let seg = +localStorage.getItem('teleecgAmostras.seg2') || 0.3;   // padrão: o mais rápido que ainda desenha cada traçado            // segundos em cada amostra
   let lista = [], atual = -1, timer = null, vistos = new Set(), exameVisto = '';
