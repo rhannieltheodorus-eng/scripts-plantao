@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Amostras TeleECG (passar sozinho)
 // @namespace    teleecg-amostras
-// @version      1.46.0
+// @version      1.46.1
 // @updateURL    https://raw.githubusercontent.com/rhannieltheodorus-eng/scripts-plantao/main/amostras-teleecg.user.js
 // @downloadURL  https://raw.githubusercontent.com/rhannieltheodorus-eng/scripts-plantao/main/amostras-teleecg.user.js
 // @description  Na página de laudo, mostra cada amostra (1, 2, 3, X...) por alguns segundos, uma após a outra, para você olhar todas sem clicar. Setas ← → (ou [ ]) trocam na hora. Não mexe no laudo.
@@ -285,14 +285,15 @@
     const antes = txt().split(texto).length;
     const alvo = el.closest('a, li, [onclick]') || el;
     const clicarTudo = x => { for (const t of ['mouseover', 'mousedown', 'mouseup', 'click']) x.dispatchEvent(new MouseEvent(t, { bubbles: true, cancelable: true, view: window })); };
+    const entrou = async ms => { for (const ini = Date.now(); Date.now() - ini < ms; ) { await new Promise(r => setTimeout(r, 200)); if (txt().split(texto).length > antes) return true; } return false; };
     clicarTudo(alvo);
-    await new Promise(r => setTimeout(r, 1200));
-    if (txt().split(texto).length > antes) return true;
+    if (await entrou(5000)) return true;          // o TeleECG é lento: espera até 5 s antes de concluir que não entrou
     // não entrou: abre o "+" do quadro Diagnóstico e tenta de novo
     const mais = [...document.querySelectorAll('a,button,i,span,[onclick]')].find(x => x.getClientRects().length && /plus|adicionar|add/i.test((x.className && x.className.baseVal !== undefined ? x.className.baseVal : x.className) + ' ' + (x.title || '')) && /Diagn/i.test((x.closest('table,div') || document.body).textContent.slice(0, 400)));
     if (mais) { clicarTudo(mais); await new Promise(r => setTimeout(r, 500)); }
-    clicarTudo(alvo); await new Promise(r => setTimeout(r, 1200));
-    return txt().split(texto).length > antes;
+    if (txt().split(texto).length > antes) return true;   // entrou enquanto abria o menu: não clica de novo (daria "erro ao inserir")
+    clicarTudo(alvo);
+    return await entrou(5000);
   }
   function abrirBusca() {
     const velho = document.getElementById('tm-busca-diag'); if (velho) { velho.remove(); return; }
@@ -317,7 +318,7 @@
     };
     const escolher = async i => {
       const a = achados[i]; if (!a) return;
-      w.remove(); faixa('adicionando: ' + a[0].slice(0, 40) + '…', '#1565c0');
+      w.remove(); faixa('adicionando: ' + a[0].slice(0, 40) + '… (aguarde)', '#1565c0');
       const ok = await escolherDiag(a[0], a[1]);
       faixa(ok ? '✓ ' + a[0].slice(0, 40) : 'não consegui adicionar, use o menu +', ok ? '#1f7a3f' : '#a33');
     };
