@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Monitor Neomed
 // @namespace    neomed-monitor
-// @version      2.33.0
+// @version      2.34.0
 // @updateURL    https://raw.githubusercontent.com/rhannieltheodorus-eng/scripts-plantao/main/monitor-neomed-v2.user.js
 // @downloadURL  https://raw.githubusercontent.com/rhannieltheodorus-eng/scripts-plantao/main/monitor-neomed-v2.user.js
 // @description  Avisa cada ECG novo na Neomed (inclusive no celular), reserva com um toque ou sozinho no modo Disponível, acompanha suas reservas e os laudados do dia.
@@ -3855,6 +3855,7 @@ button.disp-on{background:#6a1b9a!important;color:#fff!important;border-color:#6
   }
   addEventListener('pagehide', () => { saindo = true; if (souMonitor) { const d = dono(); if (d && d.id === meuId) gravarDono(0); } });
   document.addEventListener('pointerdown', () => { audio(); if (souMonitor && !pipWin && localStorage.getItem(K_PIP) === '1' && !S.bloqueado) abrirPip(); }, true);
+  document.addEventListener('keydown', e => { if (e.isTrusted && souMonitor && !pipWin && localStorage.getItem(K_PIP) === '1' && !S.bloqueado) abrirPip(); }, true);
 
   // ---------- Relógio (Worker: não é desacelerado em segundo plano) ----------
   function ciclo() {

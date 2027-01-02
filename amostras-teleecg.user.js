@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Amostras TeleECG (passar sozinho)
 // @namespace    teleecg-amostras
-// @version      1.45.0
+// @version      1.46.0
 // @updateURL    https://raw.githubusercontent.com/rhannieltheodorus-eng/scripts-plantao/main/amostras-teleecg.user.js
 // @downloadURL  https://raw.githubusercontent.com/rhannieltheodorus-eng/scripts-plantao/main/amostras-teleecg.user.js
 // @description  Na página de laudo, mostra cada amostra (1, 2, 3, X...) por alguns segundos, uma após a outra, para você olhar todas sem clicar. Setas ← → (ou [ ]) trocam na hora. Não mexe no laudo.
@@ -249,7 +249,8 @@
     tx.textContent = lista.length < 2 ? 'Amostras: não encontrei (' + lista.length + ')' : 'Amostra ' + (atual + 1) + '/' + lista.length + (vistos.size >= lista.length ? ' · todas vistas ✓' : ' · próxima em ' + seg + ' s');
     const b = (r, f, t) => { const x = document.createElement('button'); x.textContent = r; x.title = t; x.style.cssText = 'cursor:pointer;border:0;border-radius:4px;padding:2px 7px;margin-left:4px;background:#f2f2f2 !important;color:#111 !important;font:bold 12px/1.3 system-ui,sans-serif !important;text-shadow:none !important;min-width:20px'; x.onclick = f; return x; };
     box.append(tx,
-      b('↻', iniciar, 'Passar todas de novo'));
+      b('↻', iniciar, 'Passar todas de novo'),
+      b('🔍 diag', abrirBusca, 'Buscar diagnóstico (tecla /) — para quando o menu + fecha sozinho'));
     if (estadoEsp) {
       const e = b('🔁 ' + (esperarLigado ? 'Próximo exame: ' + estadoEsp : 'Apertar "Próximo exame" sozinho: desligado'), () => { esperarLigado = !esperarLigado; localStorage.setItem(K_ESP, esperarLigado ? '1' : '0'); ultimaAtividade = Date.now(); estadoEsp = esperarLigado ? 'tentando a cada ' + intEsp + ' s (0x)' : 'desligado'; painel(); }, 'Clique para ligar/desligar');
       if (esperarLigado) box.append(
@@ -264,6 +265,74 @@
     if (digitando(e) || e.metaKey || e.ctrlKey || e.altKey) return;
     if (e.key === 'ArrowRight' || e.key === ']') { e.preventDefault(); mostrar(atual + 1); rodar(); }
     if (e.key === 'ArrowLeft' || e.key === '[') { e.preventDefault(); mostrar(atual - 1); rodar(); }
+  }, true);
+
+  // ---------- Busca de diagnóstico: o menu "+" do TeleECG às vezes fecha sozinho. Aqui você digita parte do nome
+  // ou o código (ex.: "QT", "4.3.1", "ramo esq") e o script clica no item do próprio menu por você. ----------
+  const itensDiag = () => {
+    const vistos = new Map();
+    for (const el of document.querySelectorAll('li, a, span, div, td')) {
+      if (el.closest('#tm-amostras, #tm-busca-diag, #tm-botoes-grandes')) continue;
+      const t = rotulo(el);
+      if (!/^\d\.\d+(\.\d+)*\s*-\s*\S/.test(t) || t.length > 120) continue;
+      if ([...el.children].some(c => rotulo(c) === t)) continue;        // fica com o elemento mais de dentro
+      if (!vistos.has(t)) vistos.set(t, el);
+    }
+    return [...vistos.entries()];
+  };
+  const norm = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  async function escolherDiag(texto, el) {
+    const antes = txt().split(texto).length;
+    const alvo = el.closest('a, li, [onclick]') || el;
+    const clicarTudo = x => { for (const t of ['mouseover', 'mousedown', 'mouseup', 'click']) x.dispatchEvent(new MouseEvent(t, { bubbles: true, cancelable: true, view: window })); };
+    clicarTudo(alvo);
+    await new Promise(r => setTimeout(r, 1200));
+    if (txt().split(texto).length > antes) return true;
+    // não entrou: abre o "+" do quadro Diagnóstico e tenta de novo
+    const mais = [...document.querySelectorAll('a,button,i,span,[onclick]')].find(x => x.getClientRects().length && /plus|adicionar|add/i.test((x.className && x.className.baseVal !== undefined ? x.className.baseVal : x.className) + ' ' + (x.title || '')) && /Diagn/i.test((x.closest('table,div') || document.body).textContent.slice(0, 400)));
+    if (mais) { clicarTudo(mais); await new Promise(r => setTimeout(r, 500)); }
+    clicarTudo(alvo); await new Promise(r => setTimeout(r, 1200));
+    return txt().split(texto).length > antes;
+  }
+  function abrirBusca() {
+    const velho = document.getElementById('tm-busca-diag'); if (velho) { velho.remove(); return; }
+    const w = document.createElement('div'); w.id = 'tm-busca-diag';
+    w.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);top:48px;z-index:2147483647;width:min(460px,94vw);background:#202124;color:#fff;font:13px -apple-system,Arial;padding:8px;border-radius:10px;box-shadow:0 4px 16px rgba(0,0,0,.4)';
+    const inp = document.createElement('input'); inp.placeholder = 'Diagnóstico: digite parte do nome ou o código (Esc fecha)';
+    inp.style.cssText = 'width:100%;box-sizing:border-box;padding:8px;border-radius:6px;border:0;font-size:14px;color:#111;background:#fff';
+    const res = document.createElement('div'); res.style.cssText = 'max-height:50vh;overflow:auto;margin-top:6px';
+    w.append(inp, res); document.body.append(w); inp.focus();
+    let todos = itensDiag(), sel = 0, achados = [];
+    const desenhar = () => {
+      const q = norm(inp.value.trim()).split(/\s+/).filter(Boolean);
+      achados = todos.filter(([t]) => q.every(p => norm(t).includes(p))).slice(0, 12); sel = Math.min(sel, Math.max(0, achados.length - 1));
+      res.textContent = '';
+      if (!todos.length) { res.textContent = 'Não achei a lista de diagnósticos nesta página.'; return; }
+      achados.forEach(([t, el], i) => {
+        const d = document.createElement('div'); d.textContent = t;
+        d.style.cssText = 'padding:6px 8px;border-radius:6px;cursor:pointer;' + (i === sel ? 'background:#1f7a3f' : '');
+        d.onmousedown = ev => { ev.preventDefault(); escolher(i); };
+        res.append(d);
+      });
+    };
+    const escolher = async i => {
+      const a = achados[i]; if (!a) return;
+      w.remove(); faixa('adicionando: ' + a[0].slice(0, 40) + '…', '#1565c0');
+      const ok = await escolherDiag(a[0], a[1]);
+      faixa(ok ? '✓ ' + a[0].slice(0, 40) : 'não consegui adicionar, use o menu +', ok ? '#1f7a3f' : '#a33');
+    };
+    inp.addEventListener('input', () => { sel = 0; desenhar(); });
+    inp.addEventListener('keydown', e => {
+      e.stopPropagation();
+      if (e.key === 'Escape') w.remove();
+      else if (e.key === 'ArrowDown') { sel = Math.min(sel + 1, achados.length - 1); desenhar(); e.preventDefault(); }
+      else if (e.key === 'ArrowUp') { sel = Math.max(sel - 1, 0); desenhar(); e.preventDefault(); }
+      else if (e.key === 'Enter') { e.preventDefault(); escolher(sel); }
+    });
+    desenhar();
+  }
+  document.addEventListener('keydown', e => {
+    if (e.key === '/' && !e.metaKey && !e.ctrlKey && !e.altKey && !digitando(e) && /LaudarEcg/.test(location.pathname)) { e.preventDefault(); abrirBusca(); }
   }, true);
 
   // Começa quando um exame novo aparece (inclusive depois de "Próximo exame", que troca o exame sem recarregar).

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Monitor Fila TeleECG 3.0
 // @namespace    teleecg-monitor
-// @version      3.12.1
+// @version      3.13.0
 // @updateURL    https://raw.githubusercontent.com/rhannieltheodorus-eng/scripts-plantao/main/monitor-teleecg-v3.user.js
 // @downloadURL  https://raw.githubusercontent.com/rhannieltheodorus-eng/scripts-plantao/main/monitor-teleecg-v3.user.js
 // @description  Monitora a "Fila de exames" (U/P/E) da Gestão Especialista, com alarme, notificações e janela flutuante permanente.
@@ -620,6 +620,7 @@ details{margin-top:6px;font-size:12px}summary{cursor:pointer;color:#444}
     audio();
     if (souMonitor && !pipWin && localStorage.getItem(K_PIP) === '1') abrirPip();
   }, true);
+  document.addEventListener('keydown', e => { if (e.isTrusted && souMonitor && !pipWin && localStorage.getItem(K_PIP) === '1') abrirPip(); }, true);
 
   // Na aba do monitor: "Iniciar laudo" aqui fecharia a janela flutuante. Oferece abrir outra aba.
   document.addEventListener('click', e => {
