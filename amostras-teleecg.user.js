@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Amostras TeleECG (passar sozinho)
 // @namespace    teleecg-amostras
-// @version      1.40.0
+// @version      1.41.0
 // @updateURL    https://raw.githubusercontent.com/rhannieltheodorus-eng/scripts-plantao/main/amostras-teleecg.user.js
 // @downloadURL  https://raw.githubusercontent.com/rhannieltheodorus-eng/scripts-plantao/main/amostras-teleecg.user.js
 // @description  Na página de laudo, mostra cada amostra (1, 2, 3, X...) por alguns segundos, uma após a outra, para você olhar todas sem clicar. Setas ← → (ou [ ]) trocam na hora. Não mexe no laudo.
@@ -517,8 +517,45 @@
     mk('NORMAL', '#1f7a3f', () => { if (semExameVisivel()) return faixa('sem exame aberto', '#555'); laudoNormal(); });
     mk('FINALIZAR', '#1565c0', () => { if (semExameVisivel()) return faixa('sem exame aberto', '#555'); const sp = acharBotao(/^Salvar\s*\/\s*Pr[oó]ximo$/i); if (sp && !cascata) { clicarComoMouse(sp); return; } finalizarAtalho(); });
     const detalhes = () => [...document.querySelectorAll('a,button,span,div,i')].filter(e => /^(Exibir|Ocultar) detalhes do exame$/i.test((e.textContent || '').trim()) && !e.closest('#tm-botoes-grandes'))[0];
-    const alternarEcg = () => { const d = detalhes(); if (!d) return faixa('não achei o botão de detalhes', '#555'); clicarComoMouse(d.closest('a,button,[onclick],.btn,[role=button]') || d); };
-    mk('ECG ⇄', '#6a4a9c', alternarEcg);
+    // ECG inteiro na tela: copia o traçado (imagem, canvas ou SVG) para uma camada que cabe na tela; toque gira, ✕ fecha
+    const alternarEcg = () => {
+      const velho = document.getElementById('tm-ecg-inteiro'); if (velho) { velho.remove(); return; }
+      const cands = [...document.querySelectorAll('img, canvas, svg')].filter(e => !e.closest('#tm-amostras, #tm-botoes-grandes')).map(e => [e, e.getBoundingClientRect()]).filter(([, r]) => r.width > 120 && r.height > 80);
+      if (!cands.length) return faixa('não achei o traçado', '#555');
+      // o traçado do exame costuma ser várias figuras (uma por derivação) ou uma só grande: junta as do mesmo painel
+      cands.sort((x, y) => y[1].width * y[1].height - x[1].width * x[1].height);
+      const painelT = cands[0][0].closest('.painel-tracado, [class*=tracado], [id*=tracado]') || cands[0][0].parentElement;
+      const figs = cands.filter(([e]) => painelT.contains(e));
+      const ov = document.createElement('div'); ov.id = 'tm-ecg-inteiro';
+      ov.style.cssText = 'position:fixed;inset:0;z-index:2147483646;background:#fff;overflow:auto;-webkit-overflow-scrolling:touch';
+      const caixa = document.createElement('div'); caixa.style.cssText = 'position:relative;transform-origin:0 0';
+      const base = painelT.getBoundingClientRect();
+      let W = 0, H = 0;
+      for (const [e, r] of figs) {
+        let src = '';
+        try { src = e.tagName === 'IMG' ? e.currentSrc || e.src : e.tagName === 'CANVAS' ? e.toDataURL() : 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(new XMLSerializer().serializeToString(e)); } catch { continue; }
+        const im = new Image(); im.src = src;
+        const x = r.left - base.left + painelT.scrollLeft, y = r.top - base.top + painelT.scrollTop;
+        im.style.cssText = 'position:absolute;left:' + x + 'px;top:' + y + 'px;width:' + r.width + 'px;height:' + r.height + 'px';
+        caixa.append(im); W = Math.max(W, x + r.width); H = Math.max(H, y + r.height);
+      }
+      caixa.style.width = W + 'px'; caixa.style.height = H + 'px';
+      let deitado = W > H && innerHeight > innerWidth;   // ECG largo no celular em pé: deita para ocupar a tela toda
+      const ajustar = () => {
+        const vw = innerWidth, vh = innerHeight - 70;
+        if (deitado) { const k = Math.min(vh / W, vw / H); caixa.style.transform = 'translate(' + (H * k) + 'px,0) rotate(90deg) scale(' + k + ')'; }
+        else { const k = Math.min(vw / W, vh / H); caixa.style.transform = 'scale(' + k + ')'; }
+      };
+      ajustar();
+      const fechar = document.createElement('button'); fechar.textContent = '✕ fechar';
+      fechar.style.cssText = 'position:fixed;right:12px;bottom:12px;z-index:2147483647;padding:12px 18px;border:0;border-radius:10px;background:#333;color:#fff;font:700 16px system-ui';
+      fechar.onclick = ev => { ev.stopPropagation(); ov.remove(); };
+      const girar = document.createElement('button'); girar.textContent = '⟳ girar';
+      girar.style.cssText = 'position:fixed;left:12px;bottom:12px;z-index:2147483647;padding:12px 18px;border:0;border-radius:10px;background:#6a4a9c;color:#fff;font:700 16px system-ui';
+      girar.onclick = ev => { ev.stopPropagation(); deitado = !deitado; ajustar(); };
+      ov.append(caixa, girar, fechar); document.body.append(ov);
+    };
+    mk('ECG ⛶', '#6a4a9c', alternarEcg);
     mk('✕', '#555', () => { if (cascata) { cascata = null; faixa('cancelado', '#555'); } });
     bar.lastChild.style.flex = '0 0 64px';
     bar.children[2].style.flex = '0 0 88px';
